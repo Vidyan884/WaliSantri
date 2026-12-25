@@ -57,7 +57,30 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # To add assets to your application, add an assets section, like this:
+  assets:
+    - assets/images/logo-al-amien.webp
+    - assets/fonts/PlusJakartaSans-400.ttf
+    - assets/fonts/PlusJakartaSans-500.ttf
+    - assets/fonts/PlusJakartaSans-600.ttf
+    - assets/fonts/PlusJakartaSans-700.ttf
+    - assets/fonts/PlusJakartaSans-800.ttf
+
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-400.ttf
+          weight: 400
+        - asset: assets/fonts/PlusJakartaSans-500.ttf
+          weight: 500
+        - asset: assets/fonts/PlusJakartaSans-600.ttf
+          weight: 600
+        - asset: assets/fonts/PlusJakartaSans-700.ttf
+          weight: 700
+        - asset: assets/fonts/PlusJakartaSans-800.ttf
+          weight: 800
+
+  # Asset karakter 3D (assets/images/characters/*.png) menyusul setelah
+  # file ilustrasi tersedia — jangan deklarasikan path yang belum ada.
   # assets:
   #   - images/a_dot_burr.jpeg
   #   - images/a_dot_ham.jpeg

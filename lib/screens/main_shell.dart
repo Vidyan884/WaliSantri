@@ -53,30 +53,39 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         title: Text(_titles[_index]),
         actions: [
-          IconButton(
-            tooltip: 'Notifikasi',
-            icon: const Badge(
-              label: Text('2'),
-              child: Icon(Icons.notifications_outlined),
+          Container(
+            margin: const EdgeInsets.only(right: 16),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
             ),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Belum ada notifikasi baru (data contoh)'),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: IconButton(
+                tooltip: 'Notifikasi',
+                icon: const Badge(
+                  label: Text('2'),
+                  child: Icon(Icons.notifications_outlined),
                 ),
-              );
-            },
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Belum ada notifikasi baru (data contoh)'),
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(
-            height: 1,
-            color: Theme.of(context).colorScheme.outlineVariant,
-          ),
-        ),
       ),
       body: Align(
         alignment: Alignment.topCenter,
@@ -85,10 +94,11 @@ class _MainShellState extends State<MainShell> {
           child: IndexedStack(
             index: _index,
             children: [
-              DashboardScreen(onGoToTab: _goToTab),
+              DashboardScreen(onGoToTab: _goToTab, isVisible: _index == 0),
               AkademikScreen(
                 onBayarAkademik: () =>
                     _bukaBayarKategori(KategoriTagihan.akademik),
+                isVisible: _index == 1,
               ),
               PaymentScreen(
                 onGoToHistory: () => _goToTab(3),

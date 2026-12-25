@@ -54,46 +54,59 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
       children: [
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.cardPadding),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(11),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? AppColors.success.withValues(alpha: 0.18)
-                        : AppColors.successBg,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.verified_outlined,
-                    color: isDark ? AppColors.success : AppColors.successText,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.itemGap),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Total sudah dibayar',
-                        style: TextStyle(color: mutedTextColor(context)),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        formatRupiah(_totalLunas),
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.cardLargePadding),
+          decoration: BoxDecoration(
+            gradient: AppColors.gradientSantri,
+            borderRadius: BorderRadius.circular(AppRadius.large),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primaryDeep.withValues(alpha: 0.25),
+                blurRadius: 24,
+                spreadRadius: -8,
+                offset: const Offset(0, 12),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.20),
                   ),
                 ),
-              ],
-            ),
+                child: const Icon(
+                  Icons.verified_outlined,
+                  color: AppColors.lime,
+                  size: 23,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.itemGap),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Total sudah dibayar',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      formatRupiah(_totalLunas),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.headlineSmall?.copyWith(color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: AppSpacing.cardPadding),
@@ -107,13 +120,26 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   child: ChoiceChip(
                     label: Text('${filter.label} (${_countFor(filter)})'),
                     selected: _filter == filter,
+                    showCheckmark: false,
                     onSelected: (_) => setState(() => _filter = filter),
                     selectedColor: AppColors.primary,
+                    side: BorderSide(
+                      color: _filter == filter
+                          ? Colors.transparent
+                          : Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
                     labelStyle: TextStyle(
                       color: _filter == filter
                           ? Colors.white
                           : (isDark ? Colors.white : AppColors.textDark),
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),

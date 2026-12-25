@@ -147,10 +147,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
           Container(
             padding: const EdgeInsets.all(AppSpacing.cardPadding),
             decoration: BoxDecoration(
-              color: isDark
-                  ? AppColors.primary.withValues(alpha: 0.14)
-                  : AppColors.limeSoft,
+              color: AppColors.primary.withValues(alpha: isDark ? 0.14 : 0.08),
               borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.18),
+              ),
             ),
             child: Row(
               children: [
@@ -196,6 +197,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     value: _terpilih.contains(tagihanKategori[i].id),
                     onChanged: (v) => _toggle(tagihanKategori[i], v),
                     activeColor: AppColors.primary,
+                    checkColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     title: Text(
                       tagihanKategori[i].label,
                       style: const TextStyle(fontWeight: FontWeight.w600),
@@ -288,33 +293,32 @@ class _KartuPilihan extends StatelessWidget {
             color: terpilih
                 ? (isDark
                       ? AppColors.primary.withValues(alpha: 0.14)
-                      : AppColors.limeSoft)
+                      : AppColors.primaryLight)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(AppRadius.card),
             border: Border.all(
-              color: terpilih ? AppColors.primary : Colors.transparent,
-              width: 2,
+              color: terpilih ? AppColors.primary : scheme.outlineVariant,
+              width: terpilih ? 1.5 : 1,
             ),
           ),
           padding: const EdgeInsets.all(AppSpacing.cardPadding),
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(11),
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
+                  gradient: terpilih ? AppColors.gradientPrimary : null,
                   color: terpilih
-                      ? scheme.surface
+                      ? null
                       : AppColors.primary.withValues(alpha: 0.08),
-                  shape: BoxShape.circle,
-                  border: terpilih
-                      ? Border.all(color: scheme.outlineVariant)
-                      : null,
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
                   icon,
-                  color: terpilih
-                      ? (isDark ? AppColors.primary : AppColors.primaryDark)
-                      : mutedTextColor(context),
+                  size: 21,
+                  color: terpilih ? Colors.white : mutedTextColor(context),
                 ),
               ),
               const SizedBox(width: AppSpacing.itemGap),
@@ -337,14 +341,39 @@ class _KartuPilihan extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                terpilih ? Icons.radio_button_checked : Icons.radio_button_off,
-                color: terpilih ? AppColors.primary : mutedTextColor(context),
-              ),
+              _CheckBadge(terpilih: terpilih),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Badge centang kecil saat kartu terpilih; lingkaran kosong saat tidak.
+class _CheckBadge extends StatelessWidget {
+  const _CheckBadge({required this.terpilih});
+
+  final bool terpilih;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      width: 26,
+      height: 26,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: terpilih ? AppColors.gradientPrimary : null,
+        border: Border.all(
+          color: terpilih ? Colors.transparent : mutedTextColor(context),
+          width: 1.5,
+        ),
+      ),
+      child: terpilih
+          ? const Icon(Icons.check, size: 15, color: Colors.white)
+          : null,
     );
   }
 }
@@ -382,12 +411,12 @@ class _KartuKategori extends StatelessWidget {
             color: terpilih
                 ? (isDark
                       ? AppColors.primary.withValues(alpha: 0.14)
-                      : AppColors.limeSoft)
+                      : AppColors.primaryLight)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(AppRadius.card),
             border: Border.all(
-              color: terpilih ? AppColors.primary : Colors.transparent,
-              width: 2,
+              color: terpilih ? AppColors.primary : scheme.outlineVariant,
+              width: terpilih ? 1.5 : 1,
             ),
           ),
           padding: const EdgeInsets.all(AppSpacing.cardPadding),
@@ -397,32 +426,24 @@ class _KartuKategori extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(11),
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
+                      gradient: terpilih ? AppColors.gradientPrimary : null,
                       color: terpilih
-                          ? scheme.surface
+                          ? null
                           : AppColors.primary.withValues(alpha: 0.08),
-                      shape: BoxShape.circle,
-                      border: terpilih
-                          ? Border.all(color: scheme.outlineVariant)
-                          : null,
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(
                       icon,
-                      color: terpilih
-                          ? (isDark ? AppColors.primary : AppColors.primaryDark)
-                          : mutedTextColor(context),
+                      size: 21,
+                      color: terpilih ? Colors.white : mutedTextColor(context),
                     ),
                   ),
                   const Spacer(),
-                  Icon(
-                    terpilih
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_off,
-                    color: terpilih
-                        ? AppColors.primary
-                        : mutedTextColor(context),
-                  ),
+                  _CheckBadge(terpilih: terpilih),
                 ],
               ),
               const SizedBox(height: AppSpacing.itemGap),
@@ -456,49 +477,97 @@ class _TotalDanInstruksi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.cardLargePadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Total pembayaran',
-              style: TextStyle(color: mutedTextColor(context)),
-            ),
-            const SizedBox(height: AppSpacing.tinyGap),
-            Text(
-              formatRupiah(total),
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                color: isDark ? AppColors.primary : AppColors.primaryDark,
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.cardLargePadding),
+      decoration: BoxDecoration(
+        gradient: AppColors.gradientSantri,
+        borderRadius: BorderRadius.circular(AppRadius.large),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryDeep.withValues(alpha: 0.25),
+            blurRadius: 24,
+            spreadRadius: -8,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Total pembayaran',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                    const SizedBox(height: AppSpacing.tinyGap),
+                    Text(
+                      formatRupiah(total),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.headlineMedium?.copyWith(color: Colors.white),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.smallGap),
-            Text(
-              'Metode: ${metode.label}',
-              style: TextStyle(color: mutedTextColor(context)),
-            ),
-            const SizedBox(height: AppSpacing.cardPadding),
-            if (total == 0)
-              Text(
-                'Pilih minimal satu tagihan untuk melihat cara bayarnya.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: mutedTextColor(context)),
-              )
-            else
-              _Instruksi(metode: metode, total: total),
-            const SizedBox(height: AppSpacing.smallGap),
-            Align(
-              alignment: Alignment.center,
-              child: TextButton(
-                onPressed: onLihatHistory,
-                child: const Text('Sudah bayar? Lihat History'),
+              const SizedBox(width: AppSpacing.itemGap),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.20),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.account_balance_wallet_outlined,
+                      size: 15,
+                      color: AppColors.lime,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      metode.label,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
               ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.cardPadding),
+          if (total == 0)
+            const Text(
+              'Pilih minimal satu tagihan untuk melihat cara bayarnya.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70),
+            )
+          else
+            _Instruksi(metode: metode, total: total),
+          const SizedBox(height: AppSpacing.smallGap),
+          Align(
+            alignment: Alignment.center,
+            child: TextButton(
+              onPressed: onLihatHistory,
+              style: TextButton.styleFrom(foregroundColor: AppColors.lime),
+              child: const Text('Sudah bayar? Lihat History'),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -512,7 +581,6 @@ class _Instruksi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final langkah = switch (metode) {
       MetodePembayaran.bankAlAmien => [
         'Transfer ${formatRupiah(total)} ke rekening Bank Al-Amien '
@@ -531,10 +599,9 @@ class _Instruksi extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.cardPadding),
       decoration: BoxDecoration(
-        color: isDark
-            ? AppColors.primary.withValues(alpha: 0.14)
-            : AppColors.limeSoft,
+        color: Colors.white.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -543,9 +610,9 @@ class _Instruksi extends StatelessWidget {
             metode == MetodePembayaran.bankAlAmien
                 ? 'Cara bayar via Bank Al-Amien'
                 : 'Cara bayar Cash (Tunai)',
-            style: TextStyle(
+            style: const TextStyle(
               fontWeight: FontWeight.w700,
-              color: isDark ? AppColors.primary : AppColors.primaryDark,
+              color: AppColors.lime,
             ),
           ),
           const SizedBox(height: AppSpacing.itemGap),
@@ -575,7 +642,12 @@ class _Instruksi extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.itemGap),
-                  Expanded(child: Text(langkah[i])),
+                  Expanded(
+                    child: Text(
+                      langkah[i],
+                      style: const TextStyle(color: Colors.white, height: 1.4),
+                    ),
+                  ),
                 ],
               ),
             ),

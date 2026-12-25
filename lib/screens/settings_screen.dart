@@ -79,10 +79,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.all(AppSpacing.cardPadding),
             child: Row(
               children: [
-                const CircleAvatar(
-                  radius: 28,
-                  backgroundColor: AppColors.primary,
-                  child: Icon(Icons.person, color: Colors.white, size: 30),
+                Container(
+                  width: 56,
+                  height: 56,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    gradient: AppColors.gradientPrimary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.person,
+                    color: Colors.white,
+                    size: 29,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -122,9 +131,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             children: [
               SwitchListTile(
-                secondary: Icon(
-                  Icons.notifications_outlined,
-                  color: isDark ? AppColors.primary : AppColors.primaryDark,
+                secondary: const IconTile(
+                  icon: Icons.notifications_outlined,
+                  size: 40,
+                  iconSize: 19,
                 ),
                 title: const Text(
                   'Notifikasi pembayaran',
@@ -136,9 +146,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const Divider(height: 1),
               SwitchListTile(
-                secondary: Icon(
-                  Icons.dark_mode_outlined,
-                  color: isDark ? AppColors.primary : AppColors.primaryDark,
+                secondary: const IconTile(
+                  icon: Icons.dark_mode_outlined,
+                  size: 40,
+                  iconSize: 19,
                 ),
                 title: const Text(
                   'Mode gelap',
@@ -183,16 +194,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: AppSpacing.sectionGap),
-        OutlinedButton.icon(
+        FilledButton.icon(
           onPressed: _konfirmasiKeluar,
-          icon: const Icon(Icons.logout_outlined, color: AppColors.error),
-          label: const Text('Keluar', style: TextStyle(color: AppColors.error)),
-          style: OutlinedButton.styleFrom(
-            side: const BorderSide(color: AppColors.error),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.medium),
-            ),
+          icon: const Icon(Icons.logout_outlined),
+          label: const Text('Keluar'),
+          style: FilledButton.styleFrom(
+            backgroundColor: isDark
+                ? AppColors.error.withValues(alpha: 0.20)
+                : AppColors.dangerBg,
+            foregroundColor: isDark ? Colors.white : AppColors.dangerText,
           ),
         ),
       ],
@@ -215,12 +225,8 @@ class _MenuTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ListTile(
-      leading: Icon(
-        icon,
-        color: isDark ? AppColors.primary : AppColors.primaryDark,
-      ),
+      leading: IconTile(icon: icon, size: 40, iconSize: 19),
       title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,

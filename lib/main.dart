@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app/app_theme.dart';
 import 'screens/main_shell.dart';
+import 'screens/splash_screen.dart';
 
 void main() {
   runApp(const WaliSantriApp());
@@ -16,6 +17,7 @@ class WaliSantriApp extends StatefulWidget {
 
 class _WaliSantriAppState extends State<WaliSantriApp> {
   bool _isDarkMode = false;
+  bool _showSplash = true;
 
   @override
   Widget build(BuildContext context) {
@@ -25,10 +27,12 @@ class _WaliSantriAppState extends State<WaliSantriApp> {
       theme: buildAppTheme(Brightness.light),
       darkTheme: buildAppTheme(Brightness.dark),
       themeMode: _isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      home: MainShell(
-        isDarkMode: _isDarkMode,
-        onDarkModeChanged: (value) => setState(() => _isDarkMode = value),
-      ),
+      home: _showSplash
+          ? SplashScreen(onFinished: () => setState(() => _showSplash = false))
+          : MainShell(
+              isDarkMode: _isDarkMode,
+              onDarkModeChanged: (value) => setState(() => _isDarkMode = value),
+            ),
     );
   }
 }
