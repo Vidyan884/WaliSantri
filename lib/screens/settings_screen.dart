@@ -9,10 +9,14 @@ class SettingsScreen extends StatefulWidget {
     super.key,
     required this.isDarkMode,
     required this.onDarkModeChanged,
+    required this.onLogout,
   });
 
   final bool isDarkMode;
   final ValueChanged<bool> onDarkModeChanged;
+
+  /// Kembali ke halaman login setelah konfirmasi keluar.
+  final VoidCallback onLogout;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -45,10 +49,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Keluar dari WaliSantri?'),
-        content: const Text(
-          'Login wali santri belum dihubungkan ke backend, jadi tombol '
-          'ini masih contoh.',
-        ),
+        content: const Text('Anda akan keluar dan kembali ke halaman login.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -62,9 +63,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (!mounted || ya != true) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Anda sudah keluar (contoh)')));
+    widget.onLogout();
   }
 
   @override

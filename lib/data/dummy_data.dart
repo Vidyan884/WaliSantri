@@ -110,6 +110,55 @@ class NilaiMapel {
   final double nilai;
 }
 
+/// Status kehadiran santri pada satu pertemuan pelajaran.
+enum StatusKehadiranHarian { hadir, izin, sakit }
+
+extension StatusKehadiranHarianLabel on StatusKehadiranHarian {
+  String get label => switch (this) {
+    StatusKehadiranHarian.hadir => 'Hadir',
+    StatusKehadiranHarian.izin => 'Izin',
+    StatusKehadiranHarian.sakit => 'Sakit',
+  };
+}
+
+/// Absensi satu mata pelajaran pada satu tanggal pertemuan.
+class AbsensiHarian {
+  const AbsensiHarian({required this.tanggal, required this.status});
+
+  /// Tanggal pertemuan, mis. "Selasa, 1 Desember 2026".
+  final String tanggal;
+  final StatusKehadiranHarian status;
+}
+
+/// Kehadiran per mata pelajaran selama satu bulan — satu entri per
+/// mata pelajaran yang ada di [jadwalContoh], agar bagian kehadiran
+/// di halaman Akademik mengikuti jadwal pelajarannya.
+///
+/// Hitungan [totalPertemuan]/[hadir]/[izin]/[sakit] diturunkan dari
+/// [riwayat] (daftar absensi per tanggal), supaya ringkasan di kartu
+/// Kehadiran dan daftar tanggal di halaman detail selalu konsisten.
+class KehadiranMapel {
+  const KehadiranMapel({required this.mapel, required this.riwayat});
+
+  final String mapel;
+
+  /// Absensi per tanggal pertemuan bulan ini, urut dari tanggal awal.
+  final List<AbsensiHarian> riwayat;
+
+  int get totalPertemuan => riwayat.length;
+
+  int _hitung(StatusKehadiranHarian status) =>
+      riwayat.where((a) => a.status == status).length;
+
+  int get hadir => _hitung(StatusKehadiranHarian.hadir);
+  int get izin => _hitung(StatusKehadiranHarian.izin);
+  int get sakit => _hitung(StatusKehadiranHarian.sakit);
+
+  /// Fraksi kehadiran 0–1; 0 bila belum ada pertemuan (guard data API kosong).
+  double get fraksiHadir =>
+      totalPertemuan == 0 ? 0 : (hadir / totalPertemuan).clamp(0.0, 1.0);
+}
+
 const Santri santriContoh = Santri(
   nama: 'Ahmad Fauzi Rahman',
   nis: '2024-001',
@@ -224,6 +273,88 @@ const List<JadwalPelajaran> jadwalContoh = [
     mapel: 'IPA',
     guru: 'Ustdzh. Dewi Lestari',
     ruang: 'Lab IPA',
+  ),
+];
+
+const _namaHari = [
+  'Senin',
+  'Selasa',
+  'Rabu',
+  'Kamis',
+  'Jumat',
+  'Sabtu',
+  'Minggu',
+];
+const _namaBulan = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+/// Bangun daftar absensi contoh selama [totalPertemuan] pertemuan,
+/// mulai Selasa, 1 Desember 2026, melewati hari Minggu. [ketidakhadiran]
+/// memetakan nomor urut pertemuan (0-based) ke statusnya; pertemuan
+/// lain otomatis berstatus hadir. Nanti diganti daftar tanggal dari API.
+List<AbsensiHarian> _absensiContoh({
+  required int totalPertemuan,
+  Map<int, StatusKehadiranHarian> ketidakhadiran = const {},
+}) {
+  final hasil = <AbsensiHarian>[];
+  var tanggal = DateTime(2026, 12, 1);
+  while (hasil.length < totalPertemuan) {
+    if (tanggal.weekday != DateTime.sunday) {
+      final urutan = hasil.length;
+      hasil.add(
+        AbsensiHarian(
+          tanggal:
+              '${_namaHari[tanggal.weekday - 1]}, ${tanggal.day} '
+              '${_namaBulan[tanggal.month - 1]} ${tanggal.year}',
+          status: ketidakhadiran[urutan] ?? StatusKehadiranHarian.hadir,
+        ),
+      );
+    }
+    tanggal = tanggal.add(const Duration(days: 1));
+  }
+  return hasil;
+}
+
+/// Contoh kehadiran per mata pelajaran bulan ini. Urutan dan nama
+/// mapelnya mengikuti [jadwalContoh] (Matematika, Bahasa Arab, Fiqih, IPA);
+/// jam tampilannya diambil dari jadwal yang bersangkutan. Hitungan
+/// hadir/izin/sakit tiap mapel diturunkan dari daftar tanggal di
+/// [KehadiranMapel.riwayat] — Matematika izin pada pertemuan ke-10,
+/// Bahasa Arab sakit pada pertemuan ke-14, IPA izin pada pertemuan ke-5.
+final List<KehadiranMapel> kehadiranPerMapelContoh = [
+  KehadiranMapel(
+    mapel: 'Matematika',
+    riwayat: _absensiContoh(
+      totalPertemuan: 18,
+      ketidakhadiran: const {9: StatusKehadiranHarian.izin},
+    ),
+  ),
+  KehadiranMapel(
+    mapel: 'Bahasa Arab',
+    riwayat: _absensiContoh(
+      totalPertemuan: 20,
+      ketidakhadiran: const {13: StatusKehadiranHarian.sakit},
+    ),
+  ),
+  KehadiranMapel(mapel: 'Fiqih', riwayat: _absensiContoh(totalPertemuan: 12)),
+  KehadiranMapel(
+    mapel: 'IPA',
+    riwayat: _absensiContoh(
+      totalPertemuan: 14,
+      ketidakhadiran: const {4: StatusKehadiranHarian.izin},
+    ),
   ),
 ];
 

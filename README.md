@@ -2,6 +2,13 @@
 
 Aplikasi Flutter untuk orang tua/wali santri (Android & iOS). Versi pertama ini
 berisi kerangka utama dengan data contoh — belum terhubung ke backend/API SAS.
+Alur masuk aplikasi: **splash screen → halaman login → halaman utama**;
+keluar dari Pengaturan kembali ke halaman login. Halaman login
+(`lib/screens/login_screen.dart`, meniru `assets/images/contohlogin.jpg`
+dengan logo Al-Amien, nama WaliSantri, dan warna aplikasi) **tidak punya
+pendaftaran** — hanya login. Isiannya **nama wali** dan **NIS santri yang
+terdaftar** sebagai kata sandi (tersamarkan), bukan e-mail; untuk sementara
+hanya divalidasi tidak kosong (belum verifikasi akun ke backend).
 Pembayaran **tanpa QR code sama sekali** (bukan QRIS): wali memilih kategori
 **Akademik** atau **Dapur** terlebih dahulu, lalu tagihan yang belum dibayar
 pada kategori itu, lalu cara bayar **Bank Al-Amien** (transfer) atau **Cash**
@@ -10,7 +17,7 @@ pada kategori itu, lalu cara bayar **Bank Al-Amien** (transfer) atau **Cash**
 ## Halaman (bottom navigation)
 
 1. **Dashboard** — kartu santri digital, tagihan terdekat, ringkasan kehadiran/nilai, pengumuman.
-2. **Data Akademik** (label tab: *Akademik*) — profil santri, menu pembayaran Akademik (tagihan belum dibayar + tombol bayar yang membuka halaman Bayar berkategori Akademik), absensi bulan ini, jadwal hari ini, nilai terakhir.
+2. **Data Akademik** (label tab: *Akademik*) — profil santri, pembayaran Akademik (daftar tagihan akademik + total + tombol ke tab Bayar dengan kategori Akademik terpilih), absensi bulan ini beserta kehadiran per mata pelajaran sesuai jadwal (ketuk mapel untuk melihat absensi per tanggal, bisa difilter Hadir/Izin/Sakit), jadwal hari ini, dan bagian **Nilai terakhir yang Coming Soon** (fitur Nilai/Rapor belum tersedia, jadi di situ hanya kartu penanda Coming Soon + tombol Ingatkan Saya). Coming Soon hanya untuk Nilai — Pembayaran, Jadwal, dan Kehadiran bukan Coming Soon.
 3. **Bayar** — saat masuk hanya ada pilihan kategori **Akademik** atau **Dapur**; setelah salah satu dipilih, muncul tagihan kategori itu yang belum dibayar, lalu pilih cara bayar **Bank Al-Amien** atau **Cash (tunai)** dan ikuti instruksinya. Tidak ada QR code.
 4. **History** — total sudah dibayar + daftar riwayat dengan filter Semua/Lunas/Menunggu.
 5. **Pengaturan** — profil wali, notifikasi pembayaran, mode gelap (berfungsi), menu lain (masih contoh).
@@ -81,13 +88,13 @@ Selesai & terverifikasi (`flutter analyze` ✅, `flutter test` ✅ 3 test, `flut
 - Redesign UI/UX kelima halaman selesai (design system di `lib/app/app_theme.dart` +
   `lib/widgets/common_widgets.dart`): palet **hijau emerald SAS** (`alAmien/sas`:
   primary `#059669`, gelap `#047857`, dalam `#065F46`, terang `#10B981`, lembut `#ECFDF5`).
-- Bayar: pilih kategori Akademik/Dapur → tagihan kategori itu yang belum dibayar → Bank Al-Amien / Cash (tunai), tanpa QR code/QRIS. Halaman Akademik punya menu pembayaran Akademik yang membuka Bayar dengan kategori Akademik terpilih.
+- Bayar: pilih kategori Akademik/Dapur → tagihan kategori itu yang belum dibayar → Bank Al-Amien / Cash (tunai), tanpa QR code/QRIS. Pembayaran Akademik di halaman Akademik sudah aktif (tagihan + total + tombol pintas ke tab Bayar kategori Akademik); yang masih Coming Soon hanya fitur Nilai/Rapor — bagian Nilai terakhir di halaman Akademik sendiri berupa kartu Coming Soon.
 - Redesign visual (dari prompt desain ChatGPT): token lime `#B7E629`, gradasi kartu santri, radius kartu 20, tombol pill, mode gelap deep forest — visual saja, struktur/logika/data tetap. File `lib/widgets/modern_bottom_bar.dart` **tidak diubah sama sekali** (SHA-256 `94B7A704…903` tetap sama sebelum–sesudah) dan nilai token yang dibacanya (`primary`/`primaryDark`/`textMuted`) dipertahankan persis.
 - Audit lengkap sebelum redesign ada di `DOKUMENTASI_UI_UX_WEBSITE.md`.
 
 Belum dikerjakan / menunggu tahap lanjut:
 
-- Integrasi backend SAS & login wali santri (data masih contoh di `lib/data/dummy_data.dart`).
+- Integrasi backend SAS & login wali santri sungguhan (halaman login sudah ada sebagai contoh — nama wali + NIS santri sebagai kata sandi, baru divalidasi tidak kosong, belum verifikasi akun; data masih contoh di `lib/data/dummy_data.dart`).
 - Konfirmasi/penyelesaian pembayaran di dalam aplikasi (saat ini alur berhenti di instruksi).
 - Nomor rekening resmi Bank Al-Amien (masih teks placeholder "menyusul").
 - Ikon aplikasi kustom (masih ikon template Flutter) dan build iOS (perlu Mac + Xcode).

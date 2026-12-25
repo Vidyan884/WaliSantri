@@ -13,10 +13,14 @@ class MainShell extends StatefulWidget {
     super.key,
     required this.isDarkMode,
     required this.onDarkModeChanged,
+    required this.onLogout,
   });
 
   final bool isDarkMode;
   final ValueChanged<bool> onDarkModeChanged;
+
+  /// Kembali ke halaman login (dari menu Keluar di Pengaturan).
+  final VoidCallback onLogout;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -25,19 +29,11 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _index = 0;
 
-  /// Kategori pembayaran yang diminta dari pintasan (mis. tombol bayar
-  /// di halaman Akademik) beserta hitungan permintaannya, agar
+  /// Kategori yang diminta pintasan dari halaman lain (mis. tombol
+  /// "Bayar Tagihan Akademik" di halaman Akademik) + penandanya, agar
   /// PaymentScreen yang sudah hidup di IndexedStack ikut berganti.
-  KategoriTagihan? _kategoriBayarAwal;
-  int _permintaanKategoriBayar = 0;
-
-  void _bukaBayarKategori(KategoriTagihan kategori) {
-    setState(() {
-      _kategoriBayarAwal = kategori;
-      _permintaanKategoriBayar++;
-      _index = 2;
-    });
-  }
+  KategoriTagihan? _kategoriPembayaran;
+  int _permintaanKategori = 0;
 
   static const _titles = [
     'Dashboard',
@@ -48,6 +44,16 @@ class _MainShellState extends State<MainShell> {
   ];
 
   void _goToTab(int index) => setState(() => _index = index);
+
+  /// Dari halaman Akademik: buka tab Bayar dengan kategori Akademik
+  /// langsung terpilih.
+  void _bukaBayarAkademik() {
+    setState(() {
+      _kategoriPembayaran = KategoriTagihan.akademik;
+      _permintaanKategori++;
+      _index = 2;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -96,19 +102,19 @@ class _MainShellState extends State<MainShell> {
             children: [
               DashboardScreen(onGoToTab: _goToTab, isVisible: _index == 0),
               AkademikScreen(
-                onBayarAkademik: () =>
-                    _bukaBayarKategori(KategoriTagihan.akademik),
                 isVisible: _index == 1,
+                onBayarAkademik: _bukaBayarAkademik,
               ),
               PaymentScreen(
                 onGoToHistory: () => _goToTab(3),
-                kategoriAwal: _kategoriBayarAwal,
-                permintaanKategori: _permintaanKategoriBayar,
+                kategoriAwal: _kategoriPembayaran,
+                permintaanKategori: _permintaanKategori,
               ),
               const HistoryScreen(),
               SettingsScreen(
                 isDarkMode: widget.isDarkMode,
                 onDarkModeChanged: widget.onDarkModeChanged,
+                onLogout: widget.onLogout,
               ),
             ],
           ),

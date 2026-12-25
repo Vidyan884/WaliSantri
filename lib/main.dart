@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app/app_theme.dart';
+import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/splash_screen.dart';
 
@@ -19,6 +20,10 @@ class _WaliSantriAppState extends State<WaliSantriApp> {
   bool _isDarkMode = false;
   bool _showSplash = true;
 
+  /// Sudah login? Halaman login tampil setelah splash selesai dan
+  /// sebelum halaman utama; logout mengembalikannya ke login.
+  bool _isLoggedIn = false;
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -29,10 +34,13 @@ class _WaliSantriAppState extends State<WaliSantriApp> {
       themeMode: _isDarkMode ? ThemeMode.dark : ThemeMode.light,
       home: _showSplash
           ? SplashScreen(onFinished: () => setState(() => _showSplash = false))
-          : MainShell(
+          : _isLoggedIn
+          ? MainShell(
               isDarkMode: _isDarkMode,
               onDarkModeChanged: (value) => setState(() => _isDarkMode = value),
-            ),
+              onLogout: () => setState(() => _isLoggedIn = false),
+            )
+          : LoginScreen(onLogin: () => setState(() => _isLoggedIn = true)),
     );
   }
 }

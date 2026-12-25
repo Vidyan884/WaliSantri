@@ -5,19 +5,21 @@ import '../data/dummy_data.dart';
 import '../widgets/common_widgets.dart';
 
 /// Halaman Data Akademik — urutan: Pembayaran Akademik, Jadwal,
-/// Kehadiran, Nilai.
+/// Kehadiran, Nilai. Bagian Nilai terakhir sendiri yang Coming Soon
+/// (fitur Nilai/Rapor belum tersedia); Pembayaran, Jadwal, dan
+/// Kehadiran sudah menampilkan data sungguhan.
 class AkademikScreen extends StatefulWidget {
   const AkademikScreen({
     super.key,
-    required this.onBayarAkademik,
     this.isVisible = false,
+    required this.onBayarAkademik,
   });
-
-  /// Pindah ke tab Bayar dengan kategori Akademik langsung terpilih.
-  final VoidCallback onBayarAkademik;
 
   /// True saat tab Akademik sedang tampil.
   final bool isVisible;
+
+  /// Pindah ke tab Bayar dengan kategori Akademik terpilih.
+  final VoidCallback onBayarAkademik;
 
   @override
   State<AkademikScreen> createState() => _AkademikScreenState();
@@ -26,11 +28,8 @@ class AkademikScreen extends StatefulWidget {
 class _AkademikScreenState extends State<AkademikScreen> {
   final ScrollController _scrollController = ScrollController();
   final GlobalKey _kehadiranKey = GlobalKey();
-  final GlobalKey _nilaiKey = GlobalKey();
   bool _kehadiranTerlihat = false;
-  bool _nilaiTerlihat = false;
   int _kehadiranPlay = 0;
-  int _nilaiPlay = 0;
 
   @override
   void initState() {
@@ -47,7 +46,6 @@ class _AkademikScreenState extends State<AkademikScreen> {
       );
     } else if (!widget.isVisible && oldWidget.isVisible) {
       _kehadiranTerlihat = false;
-      _nilaiTerlihat = false;
     }
   }
 
@@ -57,26 +55,20 @@ class _AkademikScreenState extends State<AkademikScreen> {
     super.dispose();
   }
 
-  /// Animasi bagian (Kehadiran, Nilai) berjalan saat bagiannya masuk
-  /// viewport karena scroll (atau sudah terlihat saat tab dibuka di
-  /// layar tinggi). Keluar viewport mereset flag agar masuk berikutnya
+  /// Animasi bagian Kehadiran berjalan saat bagiannya masuk viewport
+  /// karena scroll (atau sudah terlihat saat tab dibuka di layar
+  /// tinggi). Keluar viewport mereset flag agar masuk berikutnya
   /// memutar ulang.
   void _periksaVisibilitas() {
     if (!mounted) return;
     if (!widget.isVisible) {
       _kehadiranTerlihat = false;
-      _nilaiTerlihat = false;
       return;
     }
     _kehadiranTerlihat = _periksaSatu(
       _kehadiranKey,
       _kehadiranTerlihat,
       () => setState(() => _kehadiranPlay++),
-    );
-    _nilaiTerlihat = _periksaSatu(
-      _nilaiKey,
-      _nilaiTerlihat,
-      () => setState(() => _nilaiPlay++),
     );
   }
 
@@ -98,7 +90,7 @@ class _AkademikScreenState extends State<AkademikScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         // Responsif: <600 satu kolom (timeline jadwal), >=600 padding
-        // lebih lega dan jadwal/nilai menjadi grid dua kolom.
+        // lebih lega dan jadwal/kehadiran menjadi grid dua kolom.
         final isWide = constraints.maxWidth >= AppBreakpoints.tablet;
         final horizontal = isWide ? 28.0 : 20.0;
 
@@ -125,11 +117,10 @@ class _AkademikScreenState extends State<AkademikScreen> {
                 playTrigger: _kehadiranPlay,
               ),
               const SizedBox(height: 24),
-              _NilaiTerakhir(
-                key: _nilaiKey,
-                isWide: isWide,
-                playTrigger: _nilaiPlay,
-              ),
+              // Bagian Nilai terakhir sendiri yang Coming Soon — fitur
+              // Nilai/Rapor belum tersedia, jadi tidak ada daftar nilai
+              // yang ditampilkan di sini dulu.
+              const _ComingSoonNilai(),
             ],
           ),
         );
@@ -138,102 +129,133 @@ class _AkademikScreenState extends State<AkademikScreen> {
   }
 }
 
-/// Menu pembayaran di halaman ini: tagihan Akademik yang belum dibayar
-/// beserta tombol yang membuka halaman Bayar (kategori Akademik terpilih).
+/// Pembayaran akademik di halaman ini: daftar tagihan Akademik yang
+/// belum dibayar beserta totalnya. Ketuk tombol bayar untuk pindah ke
+/// tab Bayar dengan kategori Akademik terpilih — pembayaran di sini
+/// bukan Coming Soon; yang Coming Soon hanya fitur Nilai/Rapor.
 class _PembayaranAkademik extends StatelessWidget {
   const _PembayaranAkademik({required this.onBayar});
 
+  /// Pindah ke tab Bayar (kategori Akademik terpilih).
   final VoidCallback onBayar;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final daftar = tagihanContoh
+    final tagihan = tagihanContoh
         .where((t) => t.kategori == KategoriTagihan.akademik)
         .toList();
-    final total = daftar.fold<int>(0, (sum, t) => sum + t.nominal);
+    final total = tagihan.fold<int>(0, (sum, t) => sum + t.nominal);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionTitle(
+        SectionTitle(
           icon: Icons.payments_outlined,
           title: 'Pembayaran Akademik',
+          trailing: SoftTag(label: '${tagihan.length} tagihan'),
         ),
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.cardPadding),
-            child: Column(
-              children: [
-                const Align(
-                  alignment: Alignment.centerRight,
-                  child: SoftTag(
-                    label: 'Belum dibayar',
-                    backgroundColor: AppColors.warningBg,
-                    textColor: AppColors.warningText,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.itemGap),
-                for (var i = 0; i < daftar.length; i++) ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          daftar[i].label,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.itemGap),
-                      Text(
-                        formatRupiah(daftar[i].nominal),
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: isDark
-                              ? AppColors.primary
-                              : AppColors.primaryDark,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (i != daftar.length - 1)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(
-                        vertical: AppSpacing.smallGap,
-                      ),
-                      child: Divider(height: 1),
-                    ),
-                ],
-                const SizedBox(height: AppSpacing.itemGap),
-                Row(
+        AppCard(
+          child: tagihan.isEmpty
+              ? Row(
                   children: [
-                    Expanded(
-                      child: Text(
-                        'Total tagihan Akademik',
-                        style: TextStyle(color: mutedTextColor(context)),
-                      ),
+                    const IconTile(
+                      icon: Icons.task_alt_outlined,
+                      size: 44,
+                      iconSize: 22,
                     ),
                     const SizedBox(width: AppSpacing.itemGap),
-                    Text(
-                      formatRupiah(total),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
+                    Expanded(
+                      child: Text(
+                        'Tidak ada tagihan akademik yang belum dibayar.',
+                        style: TextStyle(
+                          color: mutedTextColor(context),
+                          height: 1.4,
+                        ),
                       ),
                     ),
                   ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < tagihan.length; i++) ...[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const IconTile(
+                            icon: Icons.receipt_long_outlined,
+                            size: 44,
+                            iconSize: 22,
+                          ),
+                          const SizedBox(width: AppSpacing.itemGap),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tagihan[i].label,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Jatuh tempo ${tagihan[i].jatuhTempo}',
+                                  style: TextStyle(
+                                    color: mutedTextColor(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.smallGap),
+                          Text(
+                            formatRupiah(tagihan[i].nominal),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color:
+                                  Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? AppColors.primary
+                                  : AppColors.primaryDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (i != tagihan.length - 1) ...[
+                        const SizedBox(height: AppSpacing.itemGap),
+                        Divider(
+                          height: 1,
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                        ),
+                        const SizedBox(height: AppSpacing.itemGap),
+                      ],
+                    ],
+                    const SizedBox(height: AppSpacing.cardPadding),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Total tagihan Akademik',
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        Text(
+                          formatRupiah(total),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.cardPadding),
+                    PrimaryButton(
+                      label: 'Bayar Tagihan Akademik',
+                      icon: Icons.account_balance_wallet_outlined,
+                      onPressed: onBayar,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.itemGap),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: onBayar,
-                    icon: const Icon(Icons.account_balance_wallet_outlined),
-                    label: const Text('Bayar Tagihan Akademik'),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ],
     );
@@ -675,6 +697,8 @@ class _JadwalTimelineItem extends StatelessWidget {
 /// Kehadiran bulan ini yang "hidup": lingkaran persentase berputar
 /// mengisi sambil angkanya menghitung naik, legenda hari ikut
 /// menghitung bergantian, dan bar segmentasinya tumbuh dari kiri.
+/// Di bawahnya ada kehadiran per mata pelajaran yang mengikuti
+/// jadwal pelajaran ([_KehadiranMapelRow]).
 /// Animasi berjalan setiap kali bagian ini masuk viewport saat
 /// di-scroll ([playTrigger] bertambah dari parent).
 class _KehadiranBulanIni extends StatefulWidget {
@@ -704,6 +728,10 @@ class _KehadiranBulanIniState extends State<_KehadiranBulanIni>
   late final Animation<double> _izinAnim;
   late final Animation<double> _sakitAnim;
 
+  /// Animasi bar kehadiran per mata pelajaran, bergantian ke bawah
+  /// mengikuti urutan jadwal (satu interval per mapel).
+  late final List<Animation<double>> _mapelAnims;
+
   @override
   void initState() {
     super.initState();
@@ -719,6 +747,15 @@ class _KehadiranBulanIniState extends State<_KehadiranBulanIni>
     _hadirAnim = interval(0.15, 0.75);
     _izinAnim = interval(0.35, 0.85);
     _sakitAnim = interval(0.50, 0.95);
+    // Tiap mapel mulai bergantian, durasi masing-masing 0.35 —
+    // mengikuti pola animasi baris Nilai di bawahnya.
+    _mapelAnims = [
+      for (var i = 0; i < kehadiranPerMapelContoh.length; i++)
+        interval(
+          (0.20 + i * 0.15).clamp(0.0, 0.65),
+          (0.55 + i * 0.15).clamp(0.0, 1.0),
+        ),
+    ];
     if (widget.playTrigger > 0) _controller.forward();
   }
 
@@ -734,6 +771,16 @@ class _KehadiranBulanIniState extends State<_KehadiranBulanIni>
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  /// Jam pelajaran satu mapel dari jadwal hari ini; null bila mapelnya
+  /// tidak ada di jadwal (mis. data API berubah) — baris tetap tampil
+  /// tanpa label jam.
+  static String? _jamUntuk(String mapel) {
+    for (final jadwal in jadwalContoh) {
+      if (jadwal.mapel == mapel) return jadwal.jam;
+    }
+    return null;
   }
 
   @override
@@ -883,6 +930,91 @@ class _KehadiranBulanIniState extends State<_KehadiranBulanIni>
                       'Dari $_totalHari hari efektif bulan ini',
                       style: TextStyle(color: muted),
                     ),
+                    const SizedBox(height: 20),
+                    Divider(
+                      height: 1,
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                    const SizedBox(height: 16),
+                    // Kehadiran per mata pelajaran, mengikuti jadwal
+                    // pelajaran (jam diambil dari jadwalContoh per mapel).
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Kehadiran per mata pelajaran',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Ketuk mata pelajaran untuk melihat absensi per tanggal',
+                      style: TextStyle(color: muted, fontSize: 12),
+                    ),
+                    const SizedBox(height: AppSpacing.itemGap),
+                    if (!widget.isWide)
+                      for (
+                        var i = 0;
+                        i < kehadiranPerMapelContoh.length;
+                        i++
+                      ) ...[
+                        if (i > 0) const SizedBox(height: AppSpacing.itemGap),
+                        _KehadiranMapelRow(
+                          item: kehadiranPerMapelContoh[i],
+                          jam: _jamUntuk(kehadiranPerMapelContoh[i].mapel),
+                          progress: _mapelAnims[i].value,
+                          onTap: () => _bukaDetailKehadiranMapel(
+                            context,
+                            kehadiranPerMapelContoh[i],
+                          ),
+                        ),
+                      ]
+                    else
+                      // Lebar: dua kolom seperti jadwal & nilai di halaman ini.
+                      for (
+                        var i = 0;
+                        i < kehadiranPerMapelContoh.length;
+                        i += 2
+                      ) ...[
+                        if (i > 0) const SizedBox(height: AppSpacing.itemGap),
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: _KehadiranMapelRow(
+                                  item: kehadiranPerMapelContoh[i],
+                                  jam: _jamUntuk(
+                                    kehadiranPerMapelContoh[i].mapel,
+                                  ),
+                                  progress: _mapelAnims[i].value,
+                                  onTap: () => _bukaDetailKehadiranMapel(
+                                    context,
+                                    kehadiranPerMapelContoh[i],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 24),
+                              Expanded(
+                                child: i + 1 < kehadiranPerMapelContoh.length
+                                    ? _KehadiranMapelRow(
+                                        item: kehadiranPerMapelContoh[i + 1],
+                                        jam: _jamUntuk(
+                                          kehadiranPerMapelContoh[i + 1].mapel,
+                                        ),
+                                        progress: _mapelAnims[i + 1].value,
+                                        onTap: () => _bukaDetailKehadiranMapel(
+                                          context,
+                                          kehadiranPerMapelContoh[i + 1],
+                                        ),
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                   ],
                 );
               },
@@ -925,68 +1057,506 @@ class _LegendaKehadiran extends StatelessWidget {
   }
 }
 
-/// Nilai terakhir yang "hidup": bar tiap mata pelajaran tumbuh dan
-/// angkanya menghitung naik berurutan ke bawah saat bagiannya masuk
-/// viewport karena scroll ([playTrigger] bertambah dari parent).
-class _NilaiTerakhir extends StatefulWidget {
-  const _NilaiTerakhir({
-    super.key,
-    required this.isWide,
-    required this.playTrigger,
+/// Baris kehadiran satu mata pelajaran: nama mapel + jam dari jadwal,
+/// jumlah pertemuan yang dihadiri dan persentasenya, serta bar yang
+/// terisi mengikuti [progress] animasi kartu Kehadiran. Rincian izin/
+/// sakit hanya disebut bila ada, dan ikut menghitung naik bersama bar.
+/// Ketuk baris membuka daftar absensi per tanggal ([onTap]).
+class _KehadiranMapelRow extends StatelessWidget {
+  const _KehadiranMapelRow({
+    required this.item,
+    required this.jam,
+    required this.progress,
+    required this.onTap,
   });
 
-  final bool isWide;
-  final int playTrigger;
+  final KehadiranMapel item;
 
-  @override
-  State<_NilaiTerakhir> createState() => _NilaiTerakhirState();
-}
+  /// Jam pelajaran di jadwal hari ini, mis. "07.00 - 08.30"; null bila
+  /// mapel tidak ditemukan di jadwal.
+  final String? jam;
 
-class _NilaiTerakhirState extends State<_NilaiTerakhir>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final List<Animation<double>> _rowAnims;
+  final double progress;
 
-  static String get _rataRata {
-    if (nilaiContoh.isEmpty) return '0,0';
-    final total = nilaiContoh.fold<double>(0, (sum, n) => sum + n.nilai);
-    return formatDesimal(total / nilaiContoh.length);
+  /// Buka halaman detail absensi per tanggal mata pelajaran ini.
+  final VoidCallback onTap;
+
+  // Ambang warna kehadiran: baik = emerald, sedang = kuning
+  // gelap, rendah = merah gelap.
+  static Color _warna(double fraksi) {
+    if (fraksi >= 0.90) return AppColors.primary;
+    if (fraksi >= 0.75) return AppColors.warningText;
+    return AppColors.dangerText;
   }
 
   @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    );
-    // Tiap baris mulai bergantian ke bawah, durasi masing-masing 0.45.
-    _rowAnims = [
-      for (var i = 0; i < nilaiContoh.length; i++)
-        CurvedAnimation(
-          parent: _controller,
-          curve: Interval(
-            (i * 0.12).clamp(0.0, 0.55),
-            (i * 0.12 + 0.45).clamp(0.0, 1.0),
-            curve: Curves.easeOut,
+  Widget build(BuildContext context) {
+    final t = progress.clamp(0.0, 1.0);
+    final warna = _warna(item.fraksiHadir);
+
+    final rincian = <String>[
+      if (item.izin > 0) 'Izin ${(item.izin * t).round()}',
+      if (item.sakit > 0) 'Sakit ${(item.sakit * t).round()}',
+    ];
+
+    return Semantics(
+      button: true,
+      label: 'Lihat absensi ${item.mapel} per tanggal',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        hoverColor: AppColors.emerald.withValues(alpha: 0.06),
+        splashColor: AppColors.emerald.withValues(alpha: 0.10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.mapel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  if (jam != null) ...[
+                    const SizedBox(width: AppSpacing.smallGap),
+                    SoftTag(label: jam!),
+                  ],
+                  const SizedBox(width: AppSpacing.tinyGap),
+                  Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: mutedTextColor(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${(item.hadir * t).round()}/${item.totalPertemuan} pertemuan'
+                ' • ${(item.fraksiHadir * 100 * t).round()}%'
+                '${rincian.isEmpty ? '' : ' • ${rincian.join(' • ')}'}',
+                style: TextStyle(color: mutedTextColor(context), fontSize: 12),
+              ),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  // fraksiHadir sudah di-clamp 0–1 di modelnya.
+                  value: (item.fraksiHadir * t).clamp(0.0, 1.0),
+                  minHeight: 6,
+                  backgroundColor: Theme.of(context).colorScheme.outlineVariant,
+                  valueColor: AlwaysStoppedAnimation(warna),
+                ),
+              ),
+            ],
           ),
         ),
-    ];
-    if (widget.playTrigger > 0) _controller.forward();
+      ),
+    );
   }
+}
+
+/// Filter daftar absensi per tanggal di [_DetailAbsensiMapelScreen].
+enum _FilterAbsensi { semua, hadir, izin, sakit }
+
+extension on _FilterAbsensi {
+  String get label => switch (this) {
+    _FilterAbsensi.semua => 'Semua',
+    _FilterAbsensi.hadir => StatusKehadiranHarian.hadir.label,
+    _FilterAbsensi.izin => StatusKehadiranHarian.izin.label,
+    _FilterAbsensi.sakit => StatusKehadiranHarian.sakit.label,
+  };
+
+  StatusKehadiranHarian? get status => switch (this) {
+    _FilterAbsensi.semua => null,
+    _FilterAbsensi.hadir => StatusKehadiranHarian.hadir,
+    _FilterAbsensi.izin => StatusKehadiranHarian.izin,
+    _FilterAbsensi.sakit => StatusKehadiranHarian.sakit,
+  };
+}
+
+// Warna & ikon per status absensi harian — selaras legenda kartu
+// Kehadiran (hadir = emerald, izin = biru info, sakit = kuning gelap).
+Color _warnaStatusHarian(StatusKehadiranHarian status) => switch (status) {
+  StatusKehadiranHarian.hadir => AppColors.primary,
+  StatusKehadiranHarian.izin => AppColors.infoText,
+  StatusKehadiranHarian.sakit => AppColors.warningText,
+};
+
+Color _bgStatusHarian(StatusKehadiranHarian status) => switch (status) {
+  StatusKehadiranHarian.hadir => AppColors.successBg,
+  StatusKehadiranHarian.izin => AppColors.infoBg,
+  StatusKehadiranHarian.sakit => AppColors.warningBg,
+};
+
+IconData _ikonStatusHarian(StatusKehadiranHarian status) => switch (status) {
+  StatusKehadiranHarian.hadir => Icons.check,
+  StatusKehadiranHarian.izin => Icons.assignment_outlined,
+  StatusKehadiranHarian.sakit => Icons.healing_outlined,
+};
+
+/// Buka halaman detail absensi per tanggal satu mata pelajaran.
+/// Jadwal hariannya (jam/guru/ruang) dicari dari [jadwalContoh];
+/// null bila mapel tidak ada di jadwal.
+void _bukaDetailKehadiranMapel(BuildContext context, KehadiranMapel item) {
+  JadwalPelajaran? jadwal;
+  for (final j in jadwalContoh) {
+    if (j.mapel == item.mapel) jadwal = j;
+  }
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => _DetailAbsensiMapelScreen(item: item, jadwal: jadwal),
+    ),
+  );
+}
+
+/// Halaman detail absensi satu mata pelajaran: ringkasan hadir/izin/
+/// sakit bulan ini, filter status, lalu daftar tanggal per pertemuan
+/// ([KehadiranMapel.riwayat]) urut dari tanggal paling awal.
+class _DetailAbsensiMapelScreen extends StatefulWidget {
+  const _DetailAbsensiMapelScreen({required this.item, this.jadwal});
+
+  final KehadiranMapel item;
+
+  /// Jadwal pelajaran mapel ini; null bila tidak ditemukan di jadwal.
+  final JadwalPelajaran? jadwal;
 
   @override
-  void didUpdateWidget(_NilaiTerakhir oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.playTrigger != oldWidget.playTrigger && widget.playTrigger > 0) {
-      _controller.forward(from: 0);
-    }
+  State<_DetailAbsensiMapelScreen> createState() =>
+      _DetailAbsensiMapelScreenState();
+}
+
+class _DetailAbsensiMapelScreenState extends State<_DetailAbsensiMapelScreen> {
+  _FilterAbsensi _filter = _FilterAbsensi.semua;
+
+  KehadiranMapel get _item => widget.item;
+
+  List<AbsensiHarian> get _terfilter {
+    final status = _filter.status;
+    if (status == null) return _item.riwayat;
+    return _item.riwayat.where((a) => a.status == status).toList();
   }
 
+  int _jumlah(_FilterAbsensi filter) {
+    final status = filter.status;
+    if (status == null) return _item.totalPertemuan;
+    return _item.riwayat.where((a) => a.status == status).length;
+  }
+
+  int _jumlahStatus(StatusKehadiranHarian status) =>
+      _item.riwayat.where((a) => a.status == status).length;
+
   @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final jadwal = widget.jadwal;
+    final items = _terfilter;
+
+    return Scaffold(
+      appBar: AppBar(title: Text('Absensi ${_item.mapel}')),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.cardLargePadding),
+                decoration: BoxDecoration(
+                  gradient: AppColors.gradientSantri,
+                  borderRadius: BorderRadius.circular(AppRadius.large),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primaryDeep.withValues(alpha: 0.25),
+                      blurRadius: 24,
+                      spreadRadius: -8,
+                      offset: const Offset(0, 12),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.20),
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.fact_check_outlined,
+                            color: AppColors.lime,
+                            size: 23,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.itemGap),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _item.mapel,
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(color: Colors.white),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                jadwal == null
+                                    ? 'Kehadiran bulan ini'
+                                    : '${jadwal.jam} • ${jadwal.ruang}'
+                                          ' • ${jadwal.guru}',
+                                style: const TextStyle(color: Colors.white70),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.cardPadding),
+                    Row(
+                      children: [
+                        for (
+                          var i = 0;
+                          i < StatusKehadiranHarian.values.length;
+                          i++
+                        ) ...[
+                          if (i > 0) const SizedBox(width: AppSpacing.smallGap),
+                          Expanded(
+                            child: _RingkasanJumlahHarian(
+                              label: StatusKehadiranHarian.values[i].label,
+                              jumlah: _jumlahStatus(
+                                StatusKehadiranHarian.values[i],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.cardPadding),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final filter in _FilterAbsensi.values)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          right: AppSpacing.smallGap,
+                        ),
+                        child: ChoiceChip(
+                          label: Text('${filter.label} (${_jumlah(filter)})'),
+                          selected: _filter == filter,
+                          showCheckmark: false,
+                          onSelected: (_) => setState(() => _filter = filter),
+                          selectedColor: AppColors.primary,
+                          side: BorderSide(
+                            color: _filter == filter
+                                ? Colors.transparent
+                                : Theme.of(context).colorScheme.outlineVariant,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          ),
+                          labelStyle: TextStyle(
+                            color: _filter == filter
+                                ? Colors.white
+                                : (isDark ? Colors.white : AppColors.textDark),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.cardPadding),
+              if (items.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 48),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.receipt_long_outlined,
+                        size: 48,
+                        color: mutedTextColor(context),
+                      ),
+                      const SizedBox(height: AppSpacing.itemGap),
+                      Text(
+                        _item.riwayat.isEmpty
+                            ? 'Belum ada data absensi bulan ini'
+                            : 'Tidak ada absensi '
+                                  '${_filter.label.toLowerCase()} bulan ini',
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < items.length; i++) ...[
+                        _BarisAbsensiHarian(
+                          absensi: items[i],
+                          mapel: _item.mapel,
+                          jam: jadwal?.jam,
+                        ),
+                        if (i != items.length - 1)
+                          Divider(
+                            height: 1,
+                            indent: 72,
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Kotak ringkasan satu status (Hadir/Izin/Sakit) di header detail.
+class _RingkasanJumlahHarian extends StatelessWidget {
+  const _RingkasanJumlahHarian({required this.label, required this.jumlah});
+
+  final String label;
+  final int jumlah;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.20)),
+      ),
+      child: Column(
+        children: [
+          Text(
+            '$jumlah',
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(color: Colors.white),
+          ),
+          const SizedBox(height: 2),
+          Text(label, style: const TextStyle(color: Colors.white70)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Satu baris absensi per tanggal: ikon status, tanggal & mapel/jam,
+/// serta label status di kanan.
+class _BarisAbsensiHarian extends StatelessWidget {
+  const _BarisAbsensiHarian({
+    required this.absensi,
+    required this.mapel,
+    this.jam,
+  });
+
+  final AbsensiHarian absensi;
+  final String mapel;
+  final String? jam;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final status = absensi.status;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.cardPadding,
+        vertical: AppSpacing.itemGap,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: isDark
+                  ? _warnaStatusHarian(status).withValues(alpha: 0.18)
+                  : _bgStatusHarian(status),
+              borderRadius: BorderRadius.circular(AppRadius.medium),
+            ),
+            child: Icon(
+              _ikonStatusHarian(status),
+              color: _warnaStatusHarian(status),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.itemGap),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  absensi.tanggal,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  jam == null ? mapel : '$mapel • $jam',
+                  style: TextStyle(color: mutedTextColor(context)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.itemGap),
+          SoftTag(
+            label: status.label,
+            backgroundColor: _bgStatusHarian(status),
+            textColor: _warnaStatusHarian(status),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bagian Nilai terakhir: Coming Soon. Fitur Nilai/Rapor lengkap
+/// belum tersedia, jadi di posisi nilai terakhir hanya tampil kartu
+/// penanda ini (bukan daftar nilai). Coming Soon HANYA untuk Nilai —
+/// Pembayaran, Jadwal, dan Kehadiran bukan Coming Soon.
+class _ComingSoonNilai extends StatelessWidget {
+  const _ComingSoonNilai();
+
+  static const _fitur = <(IconData, String, String)>[
+    (
+      Icons.assignment_outlined,
+      'Rapor & hasil ujian',
+      'Nilai lengkap per semester langsung dari pondok',
+    ),
+  ];
+
+  void _ingatkan(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Siap! Kami akan kabari saat fitur nilai tersedia.'),
+      ),
+    );
   }
 
   @override
@@ -994,178 +1564,197 @@ class _NilaiTerakhirState extends State<_NilaiTerakhir>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionTitle(
+        const SectionTitle(
           icon: Icons.grade_outlined,
           title: 'Nilai terakhir',
-          trailing: SoftTag(label: 'Rata-rata $_rataRata'),
+          trailing: SoftTag(label: 'Segera hadir'),
         ),
-        AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            if (!widget.isWide) {
-              return Card(
-                margin: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    for (var i = 0; i < nilaiContoh.length; i++) ...[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        child: _NilaiRow(
-                          item: nilaiContoh[i],
-                          progress: _rowAnims[i].value,
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.large),
+          child: Container(
+            decoration: const BoxDecoration(gradient: AppColors.gradientSantri),
+            child: Stack(
+              children: [
+                // Ornamen lingkaran & arch samar, selaras kartu lain di aplikasi.
+                Positioned(
+                  top: -50,
+                  right: -30,
+                  child: Container(
+                    width: 170,
+                    height: 170,
+                    decoration: BoxDecoration(
+                      color: AppColors.limeAccent.withValues(alpha: 0.16),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: -70,
+                  left: -40,
+                  child: Container(
+                    width: 160,
+                    height: 160,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.07),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: -60,
+                  right: 110,
+                  child: Container(
+                    width: 110,
+                    height: 150,
+                    decoration: BoxDecoration(
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(80),
+                        topRight: Radius.circular(80),
+                      ),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'COMING SOON',
+                        style: TextStyle(
+                          color: AppColors.limeAccent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 2.2,
                         ),
                       ),
-                      if (i != nilaiContoh.length - 1)
-                        Divider(
-                          height: 1,
-                          indent: 72,
-                          color: Theme.of(context).colorScheme.outlineVariant,
+                      const SizedBox(height: 8),
+                      Text(
+                        'Nilai & Rapor Segera Hadir',
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(color: Colors.white, height: 1.15),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Rapor dan hasil ujian lengkap sedang kami siapkan '
+                        'dan akan terhubung langsung dengan data pondok. '
+                        'Terima kasih sudah menunggu.',
+                        style: TextStyle(color: Colors.white70, height: 1.45),
+                      ),
+                      const SizedBox(height: AppSpacing.cardPadding),
+                      for (var i = 0; i < _fitur.length; i++) ...[
+                        if (i > 0) const SizedBox(height: AppSpacing.smallGap),
+                        _FiturComingSoon(
+                          icon: _fitur[i].$1,
+                          judul: _fitur[i].$2,
+                          subjudul: _fitur[i].$3,
                         ),
-                    ],
-                  ],
-                ),
-              );
-            }
-            // Lebar: dua kolom agar bar nilai tidak terlalu panjang.
-            return Column(
-              children: [
-                for (var i = 0; i < nilaiContoh.length; i += 2) ...[
-                  if (i > 0) const SizedBox(height: AppSpacing.itemGap),
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: AppCard(
-                            padding: const EdgeInsets.all(14),
-                            child: _NilaiRow(
-                              item: nilaiContoh[i],
-                              progress: _rowAnims[i].value,
+                      ],
+                      const SizedBox(height: AppSpacing.cardPadding),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FilledButton.icon(
+                          onPressed: () => _ingatkan(context),
+                          icon: const Icon(
+                            Icons.notifications_active_outlined,
+                            size: 17,
+                          ),
+                          label: const Text('Ingatkan Saya'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.limeAccent,
+                            foregroundColor: AppColors.deepGreen,
+                            minimumSize: const Size(0, 48),
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.itemGap),
-                        Expanded(
-                          child: i + 1 < nilaiContoh.length
-                              ? AppCard(
-                                  padding: const EdgeInsets.all(14),
-                                  child: _NilaiRow(
-                                    item: nilaiContoh[i + 1],
-                                    progress: _rowAnims[i + 1].value,
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ],
-            );
-          },
+            ),
+          ),
         ),
       ],
     );
   }
 }
 
-/// Baris nilai: avatar inisial, nama mapel + bar, angka + predikat.
-/// Kolom predikat cukup lebar (54) dan satu baris agar teksnya
-/// tidak patah di layar kecil. Bar & angka mengikuti [progress] animasi.
-class _NilaiRow extends StatelessWidget {
-  const _NilaiRow({required this.item, required this.progress});
+/// Satu fitur yang akan datang di kartu [_ComingSoonNilai]:
+/// baris ikon + teks.
+class _FiturComingSoon extends StatelessWidget {
+  const _FiturComingSoon({
+    required this.icon,
+    required this.judul,
+    required this.subjudul,
+  });
 
-  final NilaiMapel item;
-  final double progress;
-
-  static Color _warna(double nilai) {
-    if (nilai >= 85) return AppColors.primary;
-    if (nilai >= 75) return AppColors.warningText;
-    return AppColors.dangerText;
-  }
-
-  static Color _bg(double nilai) {
-    if (nilai >= 85) return AppColors.successBg;
-    if (nilai >= 75) return AppColors.warningBg;
-    return AppColors.dangerBg;
-  }
-
-  static String _predikat(double nilai) {
-    if (nilai >= 90) return 'A';
-    if (nilai >= 80) return 'B';
-    if (nilai >= 70) return 'C';
-    return 'D';
-  }
+  final IconData icon;
+  final String judul;
+  final String subjudul;
 
   @override
   Widget build(BuildContext context) {
-    final t = progress.clamp(0.0, 1.0);
-    return Row(
+    final kotakIkon = Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.limeAccent.withValues(alpha: 0.20),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(icon, size: 20, color: AppColors.limeAccent),
+    );
+    final teks = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        CircleAvatar(
-          radius: 22,
-          backgroundColor: _bg(item.nilai),
-          child: Text(
-            item.mapel.isEmpty ? '?' : item.mapel[0],
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              color: _warna(item.nilai),
-            ),
+        Text(
+          judul,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                item.mapel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                  // Clamp: nilai di luar 0–100 dari API membuat
-                  // assertion progress indicator gagal.
-                  value: ((item.nilai / 100) * t).clamp(0.0, 1.0),
-                  minHeight: 6,
-                  backgroundColor: Theme.of(context).colorScheme.outlineVariant,
-                  valueColor: AlwaysStoppedAnimation(_warna(item.nilai)),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        SizedBox(
-          width: 54,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                (item.nilai * t).round().toString(),
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: _warna(item.nilai),
-                ),
-              ),
-              Text(
-                'Predikat ${_predikat(item.nilai)}',
-                maxLines: 1,
-                softWrap: false,
-                style: TextStyle(color: mutedTextColor(context), fontSize: 11),
-              ),
-            ],
+        const SizedBox(height: 2),
+        Text(
+          subjudul,
+          style: const TextStyle(
+            color: Colors.white70,
+            fontSize: 12,
+            height: 1.35,
           ),
         ),
       ],
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+      ),
+      child: Row(
+        children: [
+          kotakIkon,
+          const SizedBox(width: AppSpacing.itemGap),
+          Expanded(child: teks),
+        ],
+      ),
     );
   }
 }
