@@ -1,8 +1,36 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../app/app_theme.dart';
 import '../data/dummy_data.dart';
 import '../widgets/common_widgets.dart';
+
+/// Token warna khusus Dashboard (Emerald Soft UI) — lokal file ini agar
+/// halaman lain tidak terpengaruh.
+abstract final class _DashColors {
+  static const deepForest = Color(0xFF043D2D);
+  static const forest = Color(0xFF064E3B);
+  static const emeraldDark = Color(0xFF047857);
+  static const emerald = Color(0xFF059669);
+  static const mint = Color(0xFFE5F5EB);
+  static const softSage = Color(0xFFDDEBD9);
+  static const softAmber = Color(0xFFFFF1D8);
+  static const goldenAmber = Color(0xFFE8B04E);
+  static const primaryText = Color(0xFF17352B);
+  static const secondaryText = Color(0xFF65776D);
+  static const border = Color(0xFFE4EBE5);
+}
+
+const _heroBgAsset = 'assets/images/backgrounds/hero_background_masjid.png';
+const _putraAsset = 'assets/images/characters/santri_putra.png';
+const _putriAsset = 'assets/images/characters/santri_putri.png';
+const _akademikSvg = 'assets/images/icons/akademik.svg';
+const _bayarSvg = 'assets/images/icons/bayar.svg';
+const _historySvg = 'assets/images/icons/history.svg';
+const _pengaturanSvg = 'assets/images/icons/pengaturan.svg';
+const _kehadiranSvg = 'assets/images/icons/kehadiran.svg';
+const _nilaiSvg = 'assets/images/icons/nilai.svg';
+const _pengumumanSvg = 'assets/images/icons/pengumuman.svg';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -84,7 +112,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final width = constraints.maxWidth;
         final horizontal = width >= AppBreakpoints.tablet ? 28.0 : 20.0;
 
-        // Tagihan terdekat tampil besar di tengah header agar langsung terlihat.
+        // Tagihan terdekat tampil sebagai kartu putih di dalam hero.
         final tagihan = tagihanContoh.isEmpty ? null : tagihanContoh.first;
 
         return NotificationListener<ScrollNotification>(
@@ -96,7 +124,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           },
           child: ListView(
             controller: _scrollController,
-            padding: EdgeInsets.only(bottom: 32),
+            padding: const EdgeInsets.only(bottom: 32),
             children: [
               _Entrance(
                 child: _HeaderSantri(
@@ -106,7 +134,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   onLihatProfil: () => widget.onGoToTab(1),
                 ),
               ),
-              // Kartu menu cepat putih yang menimpa bagian bawah header.
+              // Kartu menu cepat putih yang menimpa bagian bawah hero.
               Transform.translate(
                 offset: const Offset(0, -28),
                 child: Padding(
@@ -128,10 +156,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    const SectionTitle(
-                      icon: Icons.fact_check_outlined,
+                    _DashSectionTitle(
+                      svg: _akademikSvg,
+                      bg: _DashColors.mint,
                       title: 'Ringkasan akademik',
                     ),
+                    const SizedBox(height: 12),
                     _Entrance(
                       child: _RingkasanAkademik(
                         key: _ringkasanKey,
@@ -175,12 +205,48 @@ class _Entrance extends StatelessWidget {
   }
 }
 
-/// Header hijau di bagian atas Dashboard: avatar wali & salam di kiri,
-/// tagihan terdekat tampil besar di tengah (nominal + status + jatuh
-/// tempo + tombol bayar) agar langsung terlihat. Nominalnya menghitung
-/// naik beranimasi setiap kali Dashboard tampil. Bila tidak ada
-/// tagihan, tengah header menampilkan nama santri sebagai pengganti.
-/// Bagian bawahnya ditimpa kartu menu cepat.
+/// Judul section khusus Dashboard dengan ikon SVG pastel (lokal dashboard,
+/// tidak mengubah SectionTitle bersama yang dipakai halaman lain).
+class _DashSectionTitle extends StatelessWidget {
+  const _DashSectionTitle({
+    required this.svg,
+    required this.bg,
+    required this.title,
+  });
+
+  final String svg;
+  final Color bg;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          // Bg pastel sudah ada di dalam aset SVG (tile 36dp dari box 44).
+          SvgPicture.asset(svg, width: 44, height: 44, fit: BoxFit.contain),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: isDark ? Colors.white : _DashColors.primaryText,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Hero Dashboard: PNG background masjid memenuhi seluruh hero, sapaan
+/// wali di kiri, karakter santri putra/putri di kanan bawah, dan kartu
+/// tagihan putih di bagian bawah (data & aksi existing).
 class _HeaderSantri extends StatefulWidget {
   const _HeaderSantri({
     required this.tagihan,
@@ -202,6 +268,8 @@ class _HeaderSantriState extends State<_HeaderSantri>
     with SingleTickerProviderStateMixin {
   late final AnimationController _countController;
   late final Animation<double> _countAnim;
+  final GlobalKey _greetingKey = GlobalKey();
+  double _greetingH = 46;
 
   @override
   void initState() {
@@ -231,6 +299,17 @@ class _HeaderSantriState extends State<_HeaderSantri>
     super.dispose();
   }
 
+  /// Tinggi sapaan terukur dipakai sebagai spacer di alur Column agar
+  /// ilustrasi tidak berubah posisi saat skala teks berubah; sapaan sendiri
+  /// digambar sebagai lapisan teratas di atas background hero.
+  void _measureGreeting() {
+    if (!mounted) return;
+    final box = _greetingKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached) return;
+    final h = box.size.height;
+    if ((h - _greetingH).abs() > 0.5) setState(() => _greetingH = h);
+  }
+
   String get _inisialWali {
     final parts = santriContoh.namaWali
         .replaceAll('.', '')
@@ -244,52 +323,75 @@ class _HeaderSantriState extends State<_HeaderSantri>
 
   @override
   Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measureGreeting());
     return ClipRRect(
       borderRadius: const BorderRadius.only(
         bottomLeft: Radius.circular(32),
         bottomRight: Radius.circular(32),
       ),
       child: Container(
-        decoration: BoxDecoration(gradient: AppColors.gradientSantri),
-        child: Stack(
-          children: [
-            // Ornamen arch & lingkaran opacity rendah di belakang teks
-            Positioned(
-              top: -80,
-              right: -30,
-              child: Container(
-                width: 220,
-                height: 300,
-                decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(130),
-                    topRight: Radius.circular(130),
-                  ),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.14),
-                    width: 1.5,
+        // Fallback solid saat PNG dimuat; gambar opaque menutupinya penuh
+        // (BoxFit.cover) sehingga tidak ada gradien/sambungan warna.
+        decoration: const BoxDecoration(color: _DashColors.forest),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Sapaan digambar sebagai lapisan teratas agar background PNG
+            // dapat memenuhi seluruh area hero tanpa menutupi teks; posisi
+            // sapaan tidak berubah.
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: Image.asset(
+                    _heroBgAsset,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.center,
                   ),
                 ),
-              ),
-            ),
-            Positioned(
-              bottom: -70,
-              left: -30,
-              child: Container(
-                width: 150,
-                height: 150,
-                decoration: BoxDecoration(
-                  color: AppColors.accentTeal.withValues(alpha: 0.20),
-                  shape: BoxShape.circle,
+                // Scrim emerald gelap sangat halus hanya di area sapaan
+                // agar teks tetap terbaca di atas langit PNG.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  child: IgnorePointer(
+                    child: Container(
+                      height: 14 + _greetingH + 28,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            _DashColors.deepForest.withValues(alpha: 0.28),
+                            _DashColors.deepForest.withValues(alpha: 0),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            Padding(
-              // Padding bawah besar memberi ruang bagi kartu menu yang menimpa.
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 54),
-              child: Column(
-                children: [
-                  Row(
+                Padding(
+                  // Padding bawah memberi ruang bagi menu cepat yang menimpa hero.
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 44),
+                  child: Column(
+                    children: [
+                      SizedBox(height: _greetingH),
+                      const SizedBox(height: 10),
+                      _HeroIllustration(
+                        heroW: constraints.maxWidth,
+                        tagihan: widget.tagihan,
+                        countAnim: _countAnim,
+                        onBayar: widget.onBayar,
+                        onLihatProfil: widget.onLihatProfil,
+                      ),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  left: 20,
+                  top: 14,
+                  right: 20,
+                  child: Row(
+                    key: _greetingKey,
                     children: [
                       Container(
                         width: 46,
@@ -320,9 +422,9 @@ class _HeaderSantriState extends State<_HeaderSantri>
                             Text(
                               'Assalamu\'alaikum,',
                               style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white.withValues(alpha: 0.75),
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w500,
+                                color: Colors.white.withValues(alpha: 0.78),
                               ),
                             ),
                             const SizedBox(height: 1),
@@ -332,8 +434,9 @@ class _HeaderSantriState extends State<_HeaderSantri>
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 16,
+                                fontSize: 23,
                                 fontWeight: FontWeight.w800,
+                                letterSpacing: -0.3,
                               ),
                             ),
                           ],
@@ -341,165 +444,411 @@ class _HeaderSantriState extends State<_HeaderSantri>
                       ),
                     ],
                   ),
-                  const SizedBox(height: 22),
-                  if (widget.tagihan != null) ...[
-                    const Text(
-                      'TAGIHAN TERDEKAT',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 11,
-                        letterSpacing: 1.6,
-                        color: AppColors.limeAccent,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    AnimatedBuilder(
-                      animation: _countAnim,
-                      builder: (context, _) => Text(
-                        formatRupiah(
-                          (widget.tagihan!.nominal * _countAnim.value).round(),
-                        ),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 34,
-                          height: 1.1,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.warningBg,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: const BoxDecoration(
-                              color: AppColors.warning,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 7),
-                          const Text(
-                            'Belum dibayar',
-                            style: TextStyle(
-                              color: AppColors.warningText,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      '${widget.tagihan!.label} • ${widget.tagihan!.kategori.label}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Jatuh tempo ${widget.tagihan!.jatuhTempo}',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.78),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: widget.onBayar,
-                      icon: const Icon(
-                        Icons.account_balance_wallet_outlined,
-                        size: 17,
-                      ),
-                      label: const Text('Pilih Cara Bayar'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.limeAccent,
-                        foregroundColor: AppColors.deepGreen,
-                        minimumSize: const Size(0, 44),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 11,
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ] else ...[
-                    Text(
-                      santriContoh.nama,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 26,
-                        height: 1.15,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'NIS ${santriContoh.nis} • Kelas ${santriContoh.kelas} • ${santriContoh.tahunAjaran}',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.78),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: widget.onLihatProfil,
-                      icon: const Icon(Icons.arrow_forward, size: 16),
-                      label: const Text('Lihat Profil'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.limeAccent,
-                        foregroundColor: AppColors.deepGreen,
-                        minimumSize: const Size(0, 42),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 10,
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
-/// Kartu identitas santri yang ringkas: label kartu santri digital,
-/// nama, NIS/kelas/tahun ajaran, dan tombol Lihat Profil. Ketuk kartu
-/// untuk membuka halaman Akademik (profil santri ada di sana).
+/// Ilustrasi hero dalam satu Stack: kelompok karakter, lalu kartu
+/// tagihan di depan. Background PNG berada di Stack hero [_HeaderSantri].
+///
+/// Tinggi tumpukan = jarak dari atas stack ke tepi atas kartu + tinggi kartu
+/// sebenarnya (kartu adalah anak penentu ukuran stack, dibungkus padding
+/// atas). Karakter diposisikan dari atas stack berdasarkan batas visualnya,
+/// sehingga batas visual bawah karakter selalu masuk 9dp di belakang tepi
+/// atas kartu — karakter terlihat muncul dari belakang kartu tanpa celah,
+/// pada lebar dan skala teks berapa pun, tanpa menebak tinggi kartu.
+///
+/// Batas piksel non-transparan kedua PNG terukur dari alpha aslinya
+/// (1261×1247): putra x 0.197–0.765, y 0.025–0.994; putri x 0.224–0.748,
+/// y 0.074–0.994. Batas bawah keduanya 0.994 sehingga box yang sejajar atas
+/// membuat bagian bawah kedua karakter sejajar. Offset horizontal putri
+/// 0.515×lebar box membuat bahu kedua karakter bersentuhan (jarak visual
+/// ~0–3dp pada ketinggian bahu y 0.85–0.90).
+class _HeroIllustration extends StatelessWidget {
+  const _HeroIllustration({
+    required this.heroW,
+    required this.tagihan,
+    required this.countAnim,
+    required this.onBayar,
+    required this.onLihatProfil,
+  });
+
+  final double heroW;
+  final Tagihan? tagihan;
+  final Animation<double> countAnim;
+  final VoidCallback onBayar;
+  final VoidCallback onLihatProfil;
+
+  /// Aspek asli PNG karakter (1261×1247) — box digambar pas tanpa distorsi.
+  static const _aspect = 1261 / 1247;
+
+  /// Geser horizontal putri terhadap box putra (fraksi lebar box).
+  static const _putriDx = 0.515;
+
+  @override
+  Widget build(BuildContext context) {
+    // Karakter diperbesar ~20% dari implementasi sebelumnya; tinggi hero
+    // tidak dibesarkan melebihi kebutuhan ilustrasi (headroom dihitung dari
+    // tinggi visual kelompok karakter).
+    final charH = (heroW * 0.505).clamp(150.0, 220.0);
+    final boxW = charH * _aspect;
+    final groupBoxW = boxW * (1 + _putriDx);
+    final visR = (_putriDx + 0.748) * boxW;
+    final groupH = (0.994 - 0.025) * charH;
+    // Ruang di atas kepala karakter dari atas stack ilustrasi.
+    final headroom = groupH * 0.23;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stackW = constraints.maxWidth;
+        const insetRight = 10.0;
+        final groupLeft = stackW - insetRight - visR;
+        // Batas visual bawah karakter (dari atas stack) dan tepi atas kartu:
+        // selisih keduanya adalah overlap karakter di belakang kartu.
+        final charsTop = headroom - 0.025 * charH;
+        final cardTop = charsTop + 0.994 * charH - 9.0;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: groupLeft,
+              top: charsTop,
+              child: SizedBox(
+                width: groupBoxW,
+                height: charH,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      child: Image.asset(
+                        _putraAsset,
+                        width: boxW,
+                        height: charH,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                    Positioned(
+                      left: boxW * _putriDx,
+                      top: 0,
+                      child: Image.asset(
+                        _putriAsset,
+                        width: boxW,
+                        height: charH,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            // Anak penentu tinggi stack: padding atas menaruh tepi atas
+            // kartu tepat 9dp di atas batas visual bawah karakter.
+            Padding(
+              padding: EdgeInsets.only(top: cardTop),
+              child: tagihan != null
+                  ? _TagihanCard(
+                      tagihan: tagihan!,
+                      nominalText: null,
+                      countAnim: countAnim,
+                      onBayar: onBayar,
+                    )
+                  : Align(
+                      alignment: Alignment.centerLeft,
+                      heightFactor: 1,
+                      child: _ProfilSantriHero(onLihatProfil: onLihatProfil),
+                    ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Blok profil santri saat tidak ada tagihan terdekat (konten existing).
+class _ProfilSantriHero extends StatelessWidget {
+  const _ProfilSantriHero({required this.onLihatProfil});
+
+  final VoidCallback onLihatProfil;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          santriContoh.nama,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 22,
+            height: 1.15,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'NIS ${santriContoh.nis} • Kelas ${santriContoh.kelas} • ${santriContoh.tahunAjaran}',
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.82),
+            fontSize: 12.5,
+          ),
+        ),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: onLihatProfil,
+          icon: const Icon(Icons.arrow_forward, size: 16),
+          label: const Text('Lihat Profil'),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.limeAccent,
+            foregroundColor: AppColors.deepGreen,
+            minimumSize: const Size(0, 42),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(999),
+            ),
+            textStyle: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Kartu tagihan terdekat putih di dalam hero — seluruh data & aksi existing.
+class _TagihanCard extends StatelessWidget {
+  const _TagihanCard({
+    required this.tagihan,
+    required this.nominalText,
+    required this.countAnim,
+    required this.onBayar,
+  });
+
+  final Tagihan tagihan;
+
+  /// Teks nominal statis (tidak dipakai; nominal selalu dari countAnim).
+  final String? nominalText;
+  final Animation<double> countAnim;
+  final VoidCallback onBayar;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? AppColors.cardDark : Colors.white;
+    final titleColor = isDark ? Colors.white : _DashColors.primaryText;
+    final muted = isDark
+        ? Colors.white.withValues(alpha: 0.65)
+        : _DashColors.secondaryText;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Kartu sempit: label status & tombol menumpuk vertikal agar tidak
+        // overflow (nominal/label panjang tetap terbaca).
+        final narrow = constraints.maxWidth < 285;
+
+        final pill = Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+            color: _DashColors.softAmber,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: const BoxDecoration(
+                  color: _DashColors.goldenAmber,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  'Belum dibayar',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.warningText,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+
+        final labelStyle = TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: muted,
+        );
+
+        final nominal = AnimatedBuilder(
+          animation: countAnim,
+          builder: (context, _) => Text(
+            formatRupiah((tagihan.nominal * countAnim.value).round()),
+            maxLines: 1,
+            style: TextStyle(
+              color: isDark ? Colors.white : _DashColors.deepForest,
+              fontSize: 26,
+              height: 1.1,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+            ),
+          ),
+        );
+
+        final texts = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${tagihan.label} • ${tagihan.kategori.label}',
+              style: TextStyle(
+                color: titleColor,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Jatuh tempo ${tagihan.jatuhTempo}',
+              style: TextStyle(color: muted, fontSize: 11.5),
+            ),
+          ],
+        );
+
+        final buttonStyle = FilledButton.styleFrom(
+          backgroundColor: AppColors.limeAccent,
+          foregroundColor: AppColors.deepGreen,
+          minimumSize: const Size(0, 38),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
+          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+        );
+        final button = narrow
+            ? FilledButton(
+                onPressed: onBayar,
+                style: buttonStyle,
+                child: const Text('Pilih Cara Bayar'),
+              )
+            : FilledButton.icon(
+                onPressed: onBayar,
+                icon: const Icon(
+                  Icons.account_balance_wallet_outlined,
+                  size: 16,
+                ),
+                label: const Text('Pilih Cara Bayar'),
+                style: buttonStyle,
+              );
+
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.10)
+                  : _DashColors.border,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: _DashColors.deepForest.withValues(alpha: 0.16),
+                blurRadius: 20,
+                spreadRadius: -6,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Bg pastel sudah ada di dalam aset SVG (tile ±44dp).
+                  SvgPicture.asset(
+                    _bayarSvg,
+                    width: 54,
+                    height: 54,
+                    fit: BoxFit.contain,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (narrow) ...[
+                          Text(
+                            'Tagihan Terdekat',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: labelStyle,
+                          ),
+                          const SizedBox(height: 4),
+                          pill,
+                        ] else
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Tagihan Terdekat',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: labelStyle,
+                                ),
+                              ),
+                              pill,
+                            ],
+                          ),
+                        const SizedBox(height: 2),
+                        nominal,
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (narrow) ...[
+                texts,
+                const SizedBox(height: 8),
+                Align(alignment: Alignment.centerRight, child: button),
+              ] else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(child: texts),
+                    const SizedBox(width: 8),
+                    button,
+                  ],
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Kartu identitas santri: avatar diisi crop kepala-bahu karakter putra
+/// (ilustrasi dekoratif generik — model data tidak memiliki field gender).
 class _KartuSantriRingkas extends StatelessWidget {
   const _KartuSantriRingkas({required this.onTap});
 
@@ -507,25 +856,30 @@ class _KartuSantriRingkas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return AppCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       child: Row(
         children: [
-          Container(
-            width: 52,
-            height: 52,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              gradient: AppColors.gradientPrimary,
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              santriContoh.inisial,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
+          ClipOval(
+            child: Container(
+              width: 52,
+              height: 52,
+              color: isDark
+                  ? _DashColors.mint.withValues(alpha: 0.16)
+                  : _DashColors.mint,
+              child: Stack(
+                alignment: Alignment.topCenter,
+                clipBehavior: Clip.none,
+                children: [
+                  Image.asset(
+                    _putraAsset,
+                    width: 84,
+                    height: 84,
+                    fit: BoxFit.contain,
+                  ),
+                ],
               ),
             ),
           ),
@@ -539,7 +893,7 @@ class _KartuSantriRingkas extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10.5,
                     letterSpacing: 1.1,
-                    color: AppColors.primaryDark,
+                    color: _DashColors.emeraldDark,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -548,16 +902,19 @@ class _KartuSantriRingkas extends StatelessWidget {
                   santriContoh.nama,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
+                    color: isDark ? Colors.white : _DashColors.primaryText,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'NIS ${santriContoh.nis} • Kelas ${santriContoh.kelas} • ${santriContoh.tahunAjaran}',
                   style: TextStyle(
-                    color: mutedTextColor(context),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.65)
+                        : _DashColors.secondaryText,
                     fontSize: 12.5,
                   ),
                 ),
@@ -565,19 +922,19 @@ class _KartuSantriRingkas extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.smallGap),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextButton(
-                onPressed: onTap,
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 36),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text('Lihat Profil'),
+          TextButton(
+            onPressed: onTap,
+            style: TextButton.styleFrom(
+              foregroundColor: _DashColors.emeraldDark,
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 36),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              textStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
               ),
-            ],
+            ),
+            child: const Text('Lihat Profil'),
           ),
         ],
       ),
@@ -585,8 +942,7 @@ class _KartuSantriRingkas extends StatelessWidget {
   }
 }
 
-/// Kartu putih berisi 4 menu cepat (menu kita, bukan menu referensi)
-/// yang menimpa bagian bawah header hijau.
+/// Kartu putih berisi 4 menu cepat dengan ikon soft 2.5D pastel.
 class _MenuCepat extends StatelessWidget {
   const _MenuCepat({required this.onGoToTab});
 
@@ -595,47 +951,53 @@ class _MenuCepat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final menus = <(IconData, String, int)>[
-      (Icons.school_outlined, 'Akademik', 1),
-      (Icons.account_balance_wallet_outlined, 'Bayar', 2),
-      (Icons.history_outlined, 'History', 3),
-      (Icons.settings_outlined, 'Pengaturan', 4),
+    // Bg pastel sudah ada di dalam masing-masing aset SVG.
+    final menus = <(String, String, int)>[
+      (_akademikSvg, 'Akademik', 1),
+      (_bayarSvg, 'Bayar', 2),
+      (_historySvg, 'History', 3),
+      (_pengaturanSvg, 'Pengaturan', 4),
     ];
 
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         boxShadow: AppShadows.card(isDark: isDark),
       ),
-      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
       child: Row(
         children: [
-          for (final (icon, label, tab) in menus)
+          for (final (svg, label, tab) in menus)
             Expanded(
               child: InkWell(
                 onTap: () => onGoToTab(tab),
-                borderRadius: BorderRadius.circular(18),
-                hoverColor: AppColors.emerald.withValues(alpha: 0.06),
-                splashColor: AppColors.emerald.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(16),
+                hoverColor: _DashColors.emerald.withValues(alpha: 0.06),
+                splashColor: _DashColors.emerald.withValues(alpha: 0.10),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Column(
                     children: [
-                      Icon(
-                        icon,
-                        size: 26,
-                        color: isDark ? AppColors.primary : AppColors.forest,
+                      // Tile pastel ±52dp berasal dari dalam aset SVG.
+                      SvgPicture.asset(
+                        svg,
+                        width: 63,
+                        height: 63,
+                        fit: BoxFit.contain,
                       ),
                       const SizedBox(height: 8),
                       Text(
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w600,
-                          fontSize: 12,
+                          fontSize: 11.5,
+                          color: isDark
+                              ? Colors.white
+                              : _DashColors.primaryText,
                         ),
                       ),
                     ],
@@ -649,11 +1011,7 @@ class _MenuCepat extends StatelessWidget {
   }
 }
 
-/// Ringkasan akademik yang "hidup": persentase kehadiran & rata-rata
-/// nilai menghitung naik, jumlah hari ikut menghitung, dan kedua
-/// progress bar terisi beranimasi. Berjalan setiap kali bagiannya
-/// masuk viewport karena scroll ([playTrigger] bertambah dari parent),
-/// kehadiran lebih dulu lalu rata-rata menyusul.
+/// Ringkasan akademik yang "hidup" — perhitungan & animasi existing.
 class _RingkasanAkademik extends StatefulWidget {
   const _RingkasanAkademik({super.key, required this.playTrigger});
 
@@ -724,26 +1082,24 @@ class _RingkasanAkademikState extends State<_RingkasanAkademik>
             children: [
               Expanded(
                 child: _StatCard(
-                  icon: Icons.calendar_month_outlined,
+                  svg: _kehadiranSvg,
                   label: 'Kehadiran bulan ini',
                   value: '${(_fraksiHadir * 100 * hadirT).round()}%',
                   sub: '${(hadirContoh * hadirT).round()} hari hadir',
-                  tint: AppColors.softSage,
-                  iconColor: AppColors.forest,
-                  barColor: AppColors.forest,
+                  tint: _DashColors.softSage,
+                  barColor: _DashColors.emerald,
                   progress: _fraksiHadir * hadirT,
                 ),
               ),
               const SizedBox(width: AppSpacing.itemGap),
               Expanded(
                 child: _StatCard(
-                  icon: Icons.emoji_events_outlined,
+                  svg: _nilaiSvg,
                   label: 'Rata-rata nilai',
                   value: formatDesimal(_rataNilai * nilaiT),
                   sub: '${nilaiContoh.length} mata pelajaran',
-                  tint: AppColors.softLime,
-                  iconColor: AppColors.forest,
-                  barColor: AppColors.emerald,
+                  tint: _DashColors.softAmber,
+                  barColor: _DashColors.goldenAmber,
                   progress: (_rataNilai / 100 * nilaiT).clamp(0.0, 1.0),
                 ),
               ),
@@ -755,71 +1111,80 @@ class _RingkasanAkademikState extends State<_RingkasanAkademik>
   }
 }
 
-/// Kartu statistik bento: latar sage/lime lembut, angka besar,
-/// progress dari data aktual (bukan grafik dekoratif).
+/// Kartu statistik: latar pastel lembut, ikon SVG soft 2.5D, angka besar.
 class _StatCard extends StatelessWidget {
   const _StatCard({
-    required this.icon,
+    required this.svg,
     required this.label,
     required this.value,
     required this.sub,
     required this.tint,
-    required this.iconColor,
     required this.barColor,
     this.progress,
   });
 
-  final IconData icon;
+  final String svg;
   final String label;
   final String value;
   final String sub;
   final Color tint;
-  final Color iconColor;
   final Color barColor;
   final double? progress;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return AppCard(
-      tint: tint,
+    return Container(
       padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? tint.withValues(alpha: 0.16) : tint,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.10)
+              : Color.lerp(tint, _DashColors.deepForest, 0.10)!,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: _DashColors.deepForest.withValues(alpha: 0.05),
+            blurRadius: 12,
+            spreadRadius: -4,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.10)
-                  : Colors.white.withValues(alpha: 0.65),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, size: 19, color: iconColor),
-          ),
+          // Bg pastel sudah ada di dalam aset SVG (tile ±44dp).
+          SvgPicture.asset(svg, width: 54, height: 54, fit: BoxFit.contain),
           const SizedBox(height: 12),
           Text(
             value,
             style: TextStyle(
-              fontSize: 28,
+              fontSize: 30,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.5,
-              color: isDark ? Colors.white : AppColors.deepGreen,
+              color: isDark ? Colors.white : _DashColors.deepForest,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
             style: TextStyle(
+              fontSize: 13.5,
               fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white70 : AppColors.primaryText,
+              color: isDark ? Colors.white : _DashColors.primaryText,
             ),
           ),
           Text(
             sub,
-            style: TextStyle(color: mutedTextColor(context), fontSize: 12),
+            style: TextStyle(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.65)
+                  : _DashColors.secondaryText,
+              fontSize: 12,
+            ),
           ),
           if (progress != null) ...[
             const SizedBox(height: 12),
@@ -841,68 +1206,104 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-/// Pengumuman bergaya kartu promo: kartu hijau gelap besar dengan
-/// teks besar di kiri dan ornamen di kanan, pengumuman kedua di bawahnya.
+/// Pengumuman: kartu soft sage dengan ikon megafon SVG dan siluet masjid
+/// kecil di kanan bawah (teks & item existing dipertahankan).
 class _Pengumuman extends StatelessWidget {
   const _Pengumuman();
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionTitle(icon: Icons.campaign_outlined, title: 'Pengumuman'),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.large),
-          child: Container(
-            decoration: BoxDecoration(gradient: AppColors.gradientSantri),
+        _DashSectionTitle(
+          svg: _pengumumanSvg,
+          bg: _DashColors.softSage,
+          title: 'Pengumuman',
+        ),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: isDark
+                ? _DashColors.softSage.withValues(alpha: 0.16)
+                : _DashColors.mint,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.10)
+                  : _DashColors.softSage,
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
             child: Stack(
               children: [
                 Positioned(
-                  top: -30,
-                  right: -20,
-                  child: Container(
-                    width: 130,
-                    height: 130,
-                    decoration: BoxDecoration(
-                      color: AppColors.limeAccent.withValues(alpha: 0.20),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-                Positioned(
-                  bottom: -50,
-                  right: 40,
-                  child: Container(
-                    width: 120,
-                    height: 120,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.07),
-                      shape: BoxShape.circle,
+                  right: -6,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: SizedBox(
+                      width: 132,
+                      height: 78,
+                      child: CustomPaint(
+                        painter: _MosquePainter(
+                          color: _DashColors.deepForest.withValues(alpha: 0.14),
+                        ),
+                      ),
                     ),
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.all(22),
-                  child: Column(
+                  padding: const EdgeInsets.all(18),
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Pembayaran SPP Desember',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          height: 1.2,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
+                      Container(
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.12)
+                              : Colors.white.withValues(alpha: 0.8),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: SvgPicture.asset(
+                          _pengumumanSvg,
+                          width: 32,
+                          height: 32,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Mohon dilunasi sebelum 10 Desember 2026 — pilih Bank Al-Amien atau Cash di menu Bayar.',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.78),
-                          height: 1.45,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Pembayaran SPP Desember',
+                              style: TextStyle(
+                                color: isDark
+                                    ? Colors.white
+                                    : _DashColors.deepForest,
+                                fontSize: 17,
+                                height: 1.2,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Mohon dilunasi sebelum 10 Desember 2026 — pilih Bank Al-Amien atau Cash di menu Bayar.',
+                              style: TextStyle(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.75)
+                                    : _DashColors.secondaryText,
+                                fontSize: 13,
+                                height: 1.45,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -933,4 +1334,76 @@ class _Pengumuman extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Siluet masjid minimalis (kubah utama + dua kubah kecil + bulan sabit)
+/// untuk dekorasi hero & pengumuman — native Path, tanpa menara.
+class _MosquePainter extends CustomPainter {
+  const _MosquePainter({required this.color});
+
+  final Color color;
+
+  Path _dome(double cx, double baseY, double width, double height) {
+    final half = width / 2;
+    final apexY = baseY - height;
+    return Path()
+      ..moveTo(cx - half, baseY)
+      ..cubicTo(
+        cx - half * 0.99,
+        baseY - height * 0.52,
+        cx - half * 0.56,
+        apexY + height * 0.10,
+        cx,
+        apexY,
+      )
+      ..cubicTo(
+        cx + half * 0.56,
+        apexY + height * 0.10,
+        cx + half * 0.99,
+        baseY - height * 0.52,
+        cx + half,
+        baseY,
+      )
+      ..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final cx = w / 2;
+    final paint = Paint()..color = color;
+    final body = Path()
+      ..addRect(Rect.fromLTWH(cx - w * 0.34, h * 0.62, w * 0.68, h * 0.38))
+      ..addRect(Rect.fromLTWH(cx - w * 0.44, h * 0.74, w * 0.20, h * 0.26))
+      ..addRect(Rect.fromLTWH(cx + w * 0.24, h * 0.74, w * 0.20, h * 0.26))
+      ..addPath(_dome(cx, h * 0.62, w * 0.34, h * 0.42), Offset.zero)
+      ..addPath(_dome(cx - w * 0.34, h * 0.74, w * 0.18, h * 0.24), Offset.zero)
+      ..addPath(
+        _dome(cx + w * 0.34, h * 0.74, w * 0.18, h * 0.24),
+        Offset.zero,
+      );
+    canvas.drawPath(body, paint);
+
+    // Bulan sabit di atas kubah utama.
+    final crescentCy = h * 0.08;
+    canvas.drawRect(Rect.fromLTWH(cx - 1, crescentCy, 2, h * 0.14), paint);
+    final crescent = Path.combine(
+      PathOperation.difference,
+      Path()..addOval(
+        Rect.fromCircle(center: Offset(cx, crescentCy), radius: h * 0.09),
+      ),
+      Path()..addOval(
+        Rect.fromCircle(
+          center: Offset(cx + h * 0.045, crescentCy - h * 0.035),
+          radius: h * 0.075,
+        ),
+      ),
+    );
+    canvas.drawPath(crescent, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _MosquePainter oldDelegate) =>
+      oldDelegate.color != color;
 }

@@ -35,6 +35,11 @@ class AppColors {
   static const limeSoft = softLime;
   static const deepForest = deepGreen;
   static const accentTeal = Color(0xFF0F766E); // transisi gradien halus
+  static const softEmerald = Color(0xFF128565); // emerald lembut (latar splash)
+  // Palet geometric branding Splash/Login (token baru — token lama tidak diubah).
+  static const primaryForest = Color(0xFF064536);
+  static const secondaryEmerald = Color(0xFF0A503D);
+  static const mutedSage = Color(0xFFA8C6A5);
   static const background = ivory;
   static const border = borderColor;
   static const backgroundDark = Color(0xFF0C1710);

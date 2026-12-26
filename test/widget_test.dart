@@ -5,13 +5,13 @@ import 'package:wali_santri/main.dart';
 
 /// Masuk lewat halaman login yang tampil setelah splash screen:
 /// isi nama wali & NIS santri contoh (belum verifikasi ke backend),
-/// lalu ketuk LOGIN sampai Dashboard tampil.
+/// lalu ketuk Masuk sampai Dashboard tampil.
 Future<void> _login(WidgetTester tester) async {
-  expect(find.text('LOGIN'), findsOneWidget);
+  expect(find.text('Masuk'), findsOneWidget);
   await tester.enterText(find.byType(TextField).first, 'H. Abdul Rahman');
   await tester.enterText(find.byType(TextField).last, '2024-001');
-  await tester.ensureVisible(find.text('LOGIN'));
-  await tester.tap(find.text('LOGIN'));
+  await tester.ensureVisible(find.text('Masuk'));
+  await tester.tap(find.text('Masuk'));
   await tester.pumpAndSettle();
 }
 
@@ -185,6 +185,9 @@ void main() {
     expect(find.text('Pengaturan'), findsWidgets);
     await tester.tap(find.text('Dashboard').last);
     await tester.pumpAndSettle();
+    // Hero kini mengikuti tinggi kartu sebenarnya; di metrik font uji
+    // kartu santri berada tepat di bawah jangkauan build awal ListView.
+    await tester.scrollUntilVisible(find.text('KARTU SANTRI DIGITAL'), 120);
     expect(find.text('KARTU SANTRI DIGITAL'), findsOneWidget);
 
     // Layout lebar Akademik: kehadiran per mapel tampil dua kolom.
@@ -274,26 +277,27 @@ void main() {
 
     // Splash selesai -> halaman login (logo Al-Amien + nama WaliSantri),
     // tanpa pendaftaran: tidak ada tab/pilihan Signup.
-    expect(find.text('WaliSantri'), findsOneWidget);
-    expect(find.text('LOGIN'), findsOneWidget);
+    // Wordmark dirender sebagai RichText (titik lime) — cari teks gabungannya.
+    expect(find.textContaining('WaliSantri'), findsOneWidget);
+    expect(find.text('Masuk'), findsOneWidget);
     expect(find.text('Signup'), findsNothing);
 
     // Isian kosong -> pesan validasi, tetap di halaman login.
-    await tester.tap(find.text('LOGIN'));
+    await tester.tap(find.text('Masuk'));
     await tester.pump();
     expect(find.text('Masukkan nama wali Anda.'), findsOneWidget);
     expect(find.text('Masukkan NIS santri Anda.'), findsOneWidget);
 
     // Nama wali saja belum cukup: NIS (kata sandi) masih diminta.
     await tester.enterText(find.byType(TextField).first, 'H. Abdul Rahman');
-    await tester.tap(find.text('LOGIN'));
+    await tester.tap(find.text('Masuk'));
     await tester.pump();
     expect(find.text('Masukkan nama wali Anda.'), findsNothing);
     expect(find.text('Masukkan NIS santri Anda.'), findsOneWidget);
 
     // Nama wali + NIS santri terisi -> masuk ke Dashboard.
     await tester.enterText(find.byType(TextField).last, '2024-001');
-    await tester.tap(find.text('LOGIN'));
+    await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
     expect(find.text('KARTU SANTRI DIGITAL'), findsOneWidget);
 
@@ -306,6 +310,6 @@ void main() {
     expect(find.text('Keluar dari WaliSantri?'), findsOneWidget);
     await tester.tap(find.text('Keluar').last);
     await tester.pumpAndSettle();
-    expect(find.text('LOGIN'), findsOneWidget);
+    expect(find.text('Masuk'), findsOneWidget);
   });
 }

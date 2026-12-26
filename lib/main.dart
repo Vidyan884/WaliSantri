@@ -24,6 +24,10 @@ class _WaliSantriAppState extends State<WaliSantriApp> {
   /// sebelum halaman utama; logout mengembalikannya ke login.
   bool _isLoggedIn = false;
 
+  /// True hanya saat Login muncul segera setelah Splash (shared-element
+  /// transition berlanjut). Logout kembali ke Login statis tanpa animasi itu.
+  bool _loginFromSplash = false;
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -33,14 +37,25 @@ class _WaliSantriAppState extends State<WaliSantriApp> {
       darkTheme: buildAppTheme(Brightness.dark),
       themeMode: _isDarkMode ? ThemeMode.dark : ThemeMode.light,
       home: _showSplash
-          ? SplashScreen(onFinished: () => setState(() => _showSplash = false))
+          ? SplashScreen(
+              onFinished: () => setState(() {
+                _showSplash = false;
+                _loginFromSplash = true;
+              }),
+            )
           : _isLoggedIn
           ? MainShell(
               isDarkMode: _isDarkMode,
               onDarkModeChanged: (value) => setState(() => _isDarkMode = value),
-              onLogout: () => setState(() => _isLoggedIn = false),
+              onLogout: () => setState(() {
+                _isLoggedIn = false;
+                _loginFromSplash = false;
+              }),
             )
-          : LoginScreen(onLogin: () => setState(() => _isLoggedIn = true)),
+          : LoginScreen(
+              onLogin: () => setState(() => _isLoggedIn = true),
+              fromSplash: _loginFromSplash,
+            ),
     );
   }
 }
