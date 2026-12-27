@@ -144,7 +144,14 @@ void main() {
       // Masuk tab Bayar: yang tampil hanya pilihan kategori, belum ada tagihan.
       await tester.tap(find.text('Bayar').last);
       await tester.pumpAndSettle();
-      expect(find.text('Pilih kategori pembayaran'), findsOneWidget);
+      expect(
+        find.text('Kelola pembayaran santri dengan mudah.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Pilih folder untuk melihat rincian tagihan.'),
+        findsOneWidget,
+      );
       expect(find.text('Akademik'), findsWidgets);
       expect(find.text('Dapur'), findsWidgets);
       expect(find.text('Tagihan Dapur belum dibayar'), findsNothing);
@@ -177,7 +184,10 @@ void main() {
 
     await tester.tap(find.text('Bayar').last);
     await tester.pumpAndSettle();
-    expect(find.text('Pilih kategori pembayaran'), findsOneWidget);
+    expect(
+      find.text('Pilih folder untuk melihat rincian tagihan.'),
+      findsOneWidget,
+    );
 
     // Tablet/desktop: bar tetap muat dan semua menu bisa ditekan
     tester.view.physicalSize = const Size(1280, 800);

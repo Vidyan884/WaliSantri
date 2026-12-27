@@ -19,6 +19,11 @@ abstract final class _DashColors {
   static const primaryText = Color(0xFF17352B);
   static const secondaryText = Color(0xFF65776D);
   static const border = Color(0xFFE4EBE5);
+
+  // Token card pengumuman utama (Playful Abstract, sesuai SVG pattern).
+  static const cream = Color(0xFFF8F1DC);
+  static const announcementTitle = Color(0xFF064E3B);
+  static const announcementDescription = Color(0xFF586C56);
 }
 
 const _heroBgAsset = 'assets/images/backgrounds/hero_background_masjid.png';
@@ -31,6 +36,8 @@ const _pengaturanSvg = 'assets/images/icons/pengaturan.svg';
 const _kehadiranSvg = 'assets/images/icons/kehadiran.svg';
 const _nilaiSvg = 'assets/images/icons/nilai.svg';
 const _pengumumanSvg = 'assets/images/icons/pengumuman.svg';
+const _pengumumanPatternSvg =
+    'assets/images/backgrounds/pengumuman_pattern.svg';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -1206,8 +1213,10 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-/// Pengumuman: kartu soft sage dengan ikon megafon SVG dan siluet masjid
-/// kecil di kanan bawah (teks & item existing dipertahankan).
+/// Pengumuman: heading memakai ikon SVG (satu-satunya ikon pengumuman),
+/// card utama memakai background Playful Abstract dengan teks di kiri
+/// tanpa ikon, dan card reguler berupa teks minimalis di atas putih
+/// (teks & item existing dipertahankan).
 class _Pengumuman extends StatelessWidget {
   const _Pengumuman();
 
@@ -1225,89 +1234,68 @@ class _Pengumuman extends StatelessWidget {
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
-            color: isDark
-                ? _DashColors.softSage.withValues(alpha: 0.16)
-                : _DashColors.mint,
+            // Fallback cream yang sama dengan rect pada SVG pattern.
+            color: _DashColors.cream,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: isDark
                   ? Colors.white.withValues(alpha: 0.10)
-                  : _DashColors.softSage,
+                  : _DashColors.border,
             ),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(20),
             child: Stack(
               children: [
-                Positioned(
-                  right: -6,
-                  bottom: 0,
-                  child: IgnorePointer(
-                    child: SizedBox(
-                      width: 132,
-                      height: 78,
-                      child: CustomPaint(
-                        painter: _MosquePainter(
-                          color: _DashColors.deepForest.withValues(alpha: 0.14),
-                        ),
-                      ),
-                    ),
+                // Layer paling belakang: ornamen abstrak di kanan.
+                Positioned.fill(
+                  child: SvgPicture.asset(
+                    _pengumumanPatternSvg,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.centerRight,
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.12)
-                              : Colors.white.withValues(alpha: 0.8),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: SvgPicture.asset(
-                          _pengumumanSvg,
-                          width: 32,
-                          height: 32,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Pembayaran SPP Desember',
-                              style: TextStyle(
-                                color: isDark
-                                    ? Colors.white
-                                    : _DashColors.deepForest,
-                                fontSize: 17,
-                                height: 1.2,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.3,
-                              ),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Cadangkan sisi kanan untuk ornamen agar teks tidak
+                    // bertabrakan dengannya; proporsional terhadap lebar
+                    // card (posisi ornamen mengikuti lebar SVG) dengan
+                    // batas atas agar teks tetap lapang di layar lebar.
+                    // Di viewport sempit card lebih tinggi dan pola yang
+                    // di-cover ikut membesar, sehingga ornamen bergeser ke
+                    // kiri — cadangan kanan diperbesar agar keterbacaan
+                    // teks tetap terjaga.
+                    final fraction = constraints.maxWidth >= 600 ? 0.30 : 0.48;
+                    final rightReserve = (constraints.maxWidth * fraction)
+                        .clamp(16.0, 160.0);
+                    return Padding(
+                      padding: EdgeInsets.fromLTRB(16, 15, rightReserve, 15),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Pembayaran SPP Desember',
+                            style: TextStyle(
+                              color: _DashColors.announcementTitle,
+                              fontSize: 17,
+                              height: 1.2,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.3,
                             ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Mohon dilunasi sebelum 10 Desember 2026 — pilih Bank Al-Amien atau Cash di menu Bayar.',
-                              style: TextStyle(
-                                color: isDark
-                                    ? Colors.white.withValues(alpha: 0.75)
-                                    : _DashColors.secondaryText,
-                                fontSize: 13,
-                                height: 1.45,
-                              ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Mohon dilunasi sebelum 10 Desember 2026 — pilih Bank Al-Amien atau Cash di menu Bayar.',
+                            style: TextStyle(
+                              color: _DashColors.announcementDescription,
+                              fontSize: 13,
+                              height: 1.45,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -1315,95 +1303,35 @@ class _Pengumuman extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.itemGap),
         AppCard(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: ListTile(
-            leading: const IconTile(
-              icon: Icons.event_outlined,
-              size: 40,
-              iconSize: 19,
-            ),
-            title: const Text(
-              'Pertemuan wali santri',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: const Text(
-              'Sabtu, 19 Desember 2026 pukul 09.00 di aula pondok.',
-            ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Pertemuan wali santri',
+                style: TextStyle(
+                  color: isDark ? Colors.white : _DashColors.primaryText,
+                  fontSize: 16,
+                  height: 1.2,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Sabtu, 19 Desember 2026 pukul 09.00 di aula pondok.',
+                style: TextStyle(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.65)
+                      : _DashColors.secondaryText,
+                  fontSize: 13,
+                  height: 1.45,
+                ),
+              ),
+            ],
           ),
         ),
       ],
     );
   }
-}
-
-/// Siluet masjid minimalis (kubah utama + dua kubah kecil + bulan sabit)
-/// untuk dekorasi hero & pengumuman — native Path, tanpa menara.
-class _MosquePainter extends CustomPainter {
-  const _MosquePainter({required this.color});
-
-  final Color color;
-
-  Path _dome(double cx, double baseY, double width, double height) {
-    final half = width / 2;
-    final apexY = baseY - height;
-    return Path()
-      ..moveTo(cx - half, baseY)
-      ..cubicTo(
-        cx - half * 0.99,
-        baseY - height * 0.52,
-        cx - half * 0.56,
-        apexY + height * 0.10,
-        cx,
-        apexY,
-      )
-      ..cubicTo(
-        cx + half * 0.56,
-        apexY + height * 0.10,
-        cx + half * 0.99,
-        baseY - height * 0.52,
-        cx + half,
-        baseY,
-      )
-      ..close();
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final cx = w / 2;
-    final paint = Paint()..color = color;
-    final body = Path()
-      ..addRect(Rect.fromLTWH(cx - w * 0.34, h * 0.62, w * 0.68, h * 0.38))
-      ..addRect(Rect.fromLTWH(cx - w * 0.44, h * 0.74, w * 0.20, h * 0.26))
-      ..addRect(Rect.fromLTWH(cx + w * 0.24, h * 0.74, w * 0.20, h * 0.26))
-      ..addPath(_dome(cx, h * 0.62, w * 0.34, h * 0.42), Offset.zero)
-      ..addPath(_dome(cx - w * 0.34, h * 0.74, w * 0.18, h * 0.24), Offset.zero)
-      ..addPath(
-        _dome(cx + w * 0.34, h * 0.74, w * 0.18, h * 0.24),
-        Offset.zero,
-      );
-    canvas.drawPath(body, paint);
-
-    // Bulan sabit di atas kubah utama.
-    final crescentCy = h * 0.08;
-    canvas.drawRect(Rect.fromLTWH(cx - 1, crescentCy, 2, h * 0.14), paint);
-    final crescent = Path.combine(
-      PathOperation.difference,
-      Path()..addOval(
-        Rect.fromCircle(center: Offset(cx, crescentCy), radius: h * 0.09),
-      ),
-      Path()..addOval(
-        Rect.fromCircle(
-          center: Offset(cx + h * 0.045, crescentCy - h * 0.035),
-          radius: h * 0.075,
-        ),
-      ),
-    );
-    canvas.drawPath(crescent, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _MosquePainter oldDelegate) =>
-      oldDelegate.color != color;
 }

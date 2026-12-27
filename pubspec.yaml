@@ -60,6 +60,10 @@ flutter:
 
   assets:
     - assets/images/logo-al-amien.webp
+    - assets/images/Glossy Teal Education Folder Icon.png
+    - assets/images/Glossy Golden Food Folder Sticker.png
+    - assets/images/lanyard_idcard_holder_emerald.svg
+    - assets/images/santri_card_background_gold.svg
     - assets/images/characters/
     - assets/images/backgrounds/
     - assets/images/icons/

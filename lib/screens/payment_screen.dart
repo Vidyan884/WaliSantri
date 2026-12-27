@@ -15,6 +15,12 @@ extension MetodePembayaranLabel on MetodePembayaran {
   };
 }
 
+/// Ilustrasi folder 3D kategori (PNG transparan, dipakai apa adanya):
+/// Akademik emerald/teal dan Dapur amber/gold.
+const _folderAkademikAsset =
+    'assets/images/Glossy Teal Education Folder Icon.png';
+const _folderDapurAsset = 'assets/images/Glossy Golden Food Folder Sticker.png';
+
 /// Alur pembayaran dua tahap:
 /// 1. Pilih kategori — hanya **Akademik** atau **Dapur** yang ditawarkan.
 /// 2. Muncul tagihan yang belum dibayar dari kategori terpilih, lalu
@@ -101,165 +107,202 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final tagihanKategori = kategori == null
         ? const <Tagihan>[]
         : _tagihanUntuk(kategori);
+    final jumlahAkademik = _tagihanUntuk(KategoriTagihan.akademik).length;
+    final jumlahDapur = _tagihanUntuk(KategoriTagihan.dapur).length;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-      children: [
-        Text(
-          'Pilih kategori pembayaran terlebih dahulu, lalu tentukan '
-          'tagihan dan cara bayarnya: Bank Al-Amien atau Cash.',
-          style: TextStyle(color: mutedTextColor(context)),
-        ),
-        const SizedBox(height: AppSpacing.sectionGap),
-        const SectionTitle(
-          icon: Icons.category_outlined,
-          title: 'Pilih kategori pembayaran',
-        ),
-        // Dua kartu kategori bersampingan (grid 2 kolom), tinggi sama.
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _KartuKategori(
-                  icon: Icons.school_outlined,
-                  judul: 'Akademik',
-                  subjudul: _ringkasanKategori(KategoriTagihan.akademik),
-                  terpilih: kategori == KategoriTagihan.akademik,
-                  onTap: () => _pilihKategori(KategoriTagihan.akademik),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.itemGap),
-              Expanded(
-                child: _KartuKategori(
-                  icon: Icons.restaurant_outlined,
-                  judul: 'Dapur',
-                  subjudul: _ringkasanKategori(KategoriTagihan.dapur),
-                  terpilih: kategori == KategoriTagihan.dapur,
-                  onTap: () => _pilihKategori(KategoriTagihan.dapur),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sectionGap),
-        if (kategori == null)
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.cardPadding),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: isDark ? 0.14 : 0.08),
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.18),
-              ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final lebar = constraints.maxWidth;
+        final paddingHalaman = lebar >= AppBreakpoints.tablet
+            ? AppSpacing.pagePaddingTablet
+            : AppSpacing.pagePaddingMobile;
+        // Area folder dibatasi agar ilustrasi tidak membesar berlebih
+        // di tablet/desktop (lebar konten keseluruhan sudah dibatasi
+        // MainShell, tetapi folder tetap diberi plafon sendiri).
+        final tersedia = lebar - paddingHalaman * 2;
+        final lebarAreaFolder = tersedia > 560 ? 560.0 : tersedia;
+
+        return ListView(
+          padding: EdgeInsets.fromLTRB(paddingHalaman, 8, paddingHalaman, 32),
+          children: [
+            Text(
+              'Kelola pembayaran santri dengan mudah.',
+              style: TextStyle(fontSize: 15, color: mutedTextColor(context)),
             ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.touch_app_outlined,
-                  color: isDark ? AppColors.primary : AppColors.primaryDark,
-                ),
-                const SizedBox(width: AppSpacing.itemGap),
-                Expanded(
-                  child: Text(
-                    'Pilih kategori Akademik atau Dapur untuk melihat '
-                    'tagihan yang belum dibayar.',
-                    style: TextStyle(color: mutedTextColor(context)),
-                  ),
-                ),
-              ],
-            ),
-          )
-        else ...[
-          Row(
-            children: [
-              Expanded(
-                child: SectionTitle(
-                  icon: Icons.receipt_long_outlined,
-                  title: 'Tagihan ${kategori.label} belum dibayar',
-                ),
-              ),
-              TextButton(
-                onPressed: () => setState(() {
-                  _kategori = null;
-                  _terpilih.clear();
-                }),
-                child: const Text('Ganti'),
-              ),
-            ],
-          ),
-          Card(
-            margin: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (var i = 0; i < tagihanKategori.length; i++) ...[
-                  CheckboxListTile(
-                    value: _terpilih.contains(tagihanKategori[i].id),
-                    onChanged: (v) => _toggle(tagihanKategori[i], v),
-                    activeColor: AppColors.primary,
-                    checkColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    title: Text(
-                      tagihanKategori[i].label,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      'Jatuh tempo ${tagihanKategori[i].jatuhTempo}',
-                      style: TextStyle(color: mutedTextColor(context)),
-                    ),
-                    secondary: Text(
-                      formatRupiah(tagihanKategori[i].nominal),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: isDark
-                            ? AppColors.primary
-                            : AppColors.primaryDark,
+            const SizedBox(height: AppSpacing.sectionGap),
+            // Dua folder ilustrasi berjajar horizontal: Akademik kiri,
+            // Dapur kanan. Tanpa card/radio — folder adalah objeknya.
+            Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: lebarAreaFolder),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _FolderKategori(
+                        asset: _folderAkademikAsset,
+                        judul: KategoriTagihan.akademik.label,
+                        jumlahTagihan: jumlahAkademik,
+                        terpilih: kategori == KategoriTagihan.akademik,
+                        adaKategoriTerpilih: kategori != null,
+                        onTap: () => _pilihKategori(KategoriTagihan.akademik),
                       ),
                     ),
-                  ),
-                  if (i != tagihanKategori.length - 1) const Divider(height: 1),
-                ],
-              ],
+                    const SizedBox(width: AppSpacing.itemGap),
+                    Expanded(
+                      child: _FolderKategori(
+                        asset: _folderDapurAsset,
+                        judul: KategoriTagihan.dapur.label,
+                        jumlahTagihan: jumlahDapur,
+                        terpilih: kategori == KategoriTagihan.dapur,
+                        adaKategoriTerpilih: kategori != null,
+                        onTap: () => _pilihKategori(KategoriTagihan.dapur),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 24),
-          const SectionTitle(
-            icon: Icons.payments_outlined,
-            title: 'Cara pembayaran',
-          ),
-          _KartuPilihan(
-            icon: Icons.account_balance_outlined,
-            judul: 'Bank Al-Amien',
-            subjudul: 'Transfer ke rekening pondok',
-            terpilih: _metode == MetodePembayaran.bankAlAmien,
-            onTap: () => setState(() => _metode = MetodePembayaran.bankAlAmien),
-          ),
-          const SizedBox(height: AppSpacing.itemGap),
-          _KartuPilihan(
-            icon: Icons.money_outlined,
-            judul: 'Cash (Tunai)',
-            subjudul: 'Bayar tunai langsung di kantor bendahara pondok',
-            terpilih: _metode == MetodePembayaran.cash,
-            onTap: () => setState(() => _metode = MetodePembayaran.cash),
-          ),
-          const SizedBox(height: AppSpacing.cardPadding),
-          _TotalDanInstruksi(
-            total: _totalTerpilih,
-            metode: _metode,
-            onLihatHistory: widget.onGoToHistory,
-          ),
-        ],
-      ],
+            const SizedBox(height: AppSpacing.cardPadding),
+            // Petunjuk sebelum memilih; rincian tagihan existing sesudah
+            // kategori dipilih. AnimatedSwitcher memberi fade + slide-up,
+            // AnimatedSize menganimasikan perubahan tinggi layout, semua
+            // sebagai bagian halaman yang bisa di-scroll (bukan dialog).
+            AnimatedSize(
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 320),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                layoutBuilder: (currentChild, previousChildren) => Stack(
+                  alignment: Alignment.topCenter,
+                  children: [
+                    ...previousChildren,
+                    if (currentChild != null) currentChild,
+                  ],
+                ),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.035),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: kategori == null
+                    ? const _PetunjukPilihFolder(key: ValueKey('petunjuk'))
+                    : Column(
+                        key: ValueKey('rincian-${kategori.name}'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: SectionTitle(
+                                  icon: Icons.receipt_long_outlined,
+                                  title:
+                                      'Tagihan ${kategori.label} belum dibayar',
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => setState(() {
+                                  _kategori = null;
+                                  _terpilih.clear();
+                                }),
+                                child: const Text('Ganti'),
+                              ),
+                            ],
+                          ),
+                          Card(
+                            margin: EdgeInsets.zero,
+                            child: Column(
+                              children: [
+                                for (
+                                  var i = 0;
+                                  i < tagihanKategori.length;
+                                  i++
+                                ) ...[
+                                  CheckboxListTile(
+                                    value: _terpilih.contains(
+                                      tagihanKategori[i].id,
+                                    ),
+                                    onChanged: (v) =>
+                                        _toggle(tagihanKategori[i], v),
+                                    activeColor: AppColors.primary,
+                                    checkColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    title: Text(
+                                      tagihanKategori[i].label,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      'Jatuh tempo ${tagihanKategori[i].jatuhTempo}',
+                                      style: TextStyle(
+                                        color: mutedTextColor(context),
+                                      ),
+                                    ),
+                                    secondary: Text(
+                                      formatRupiah(tagihanKategori[i].nominal),
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: isDark
+                                            ? AppColors.primary
+                                            : AppColors.primaryDark,
+                                      ),
+                                    ),
+                                  ),
+                                  if (i != tagihanKategori.length - 1)
+                                    const Divider(height: 1),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          const SectionTitle(
+                            icon: Icons.payments_outlined,
+                            title: 'Cara pembayaran',
+                          ),
+                          _KartuPilihan(
+                            icon: Icons.account_balance_outlined,
+                            judul: 'Bank Al-Amien',
+                            subjudul: 'Transfer ke rekening pondok',
+                            terpilih: _metode == MetodePembayaran.bankAlAmien,
+                            onTap: () => setState(
+                              () => _metode = MetodePembayaran.bankAlAmien,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.itemGap),
+                          _KartuPilihan(
+                            icon: Icons.money_outlined,
+                            judul: 'Cash (Tunai)',
+                            subjudul:
+                                'Bayar tunai langsung di kantor bendahara pondok',
+                            terpilih: _metode == MetodePembayaran.cash,
+                            onTap: () =>
+                                setState(() => _metode = MetodePembayaran.cash),
+                          ),
+                          const SizedBox(height: AppSpacing.cardPadding),
+                          _TotalDanInstruksi(
+                            total: _totalTerpilih,
+                            metode: _metode,
+                            onLihatHistory: widget.onGoToHistory,
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          ],
+        );
+      },
     );
-  }
-
-  /// Ringkasan satu kartu kategori, mis. "2 tagihan • Rp525.000".
-  String _ringkasanKategori(KategoriTagihan kategori) {
-    final daftar = _tagihanUntuk(kategori);
-    final total = daftar.fold<int>(0, (sum, t) => sum + t.nominal);
-    return '${daftar.length} tagihan belum dibayar • ${formatRupiah(total)}';
   }
 }
 
@@ -378,86 +421,250 @@ class _CheckBadge extends StatelessWidget {
   }
 }
 
-/// Kartu kategori untuk grid dua kolom (Akademik | Dapur): ikon dan
-/// indikator radio di baris atas, judul dan ringkasan di bawahnya,
-/// agar tetap lega di lebar setengah layar.
-class _KartuKategori extends StatelessWidget {
-  const _KartuKategori({
-    required this.icon,
-    required this.judul,
-    required this.subjudul,
-    required this.terpilih,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String judul;
-  final String subjudul;
-  final bool terpilih;
-  final VoidCallback onTap;
+/// Petunjuk di bawah folder sebelum kategori dipilih; digantikan
+/// rincian tagihan (AnimatedSwitcher) begitu kategori terpilih.
+class _PetunjukPilihFolder extends StatelessWidget {
+  const _PetunjukPilihFolder({super.key});
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          decoration: BoxDecoration(
-            color: terpilih
-                ? (isDark
-                      ? AppColors.primary.withValues(alpha: 0.14)
-                      : AppColors.primaryLight)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(
-              color: terpilih ? AppColors.primary : scheme.outlineVariant,
-              width: terpilih ? 1.5 : 1,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.tinyGap),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.touch_app_outlined,
+            size: 18,
+            color: isDark ? AppColors.primary : AppColors.primaryDark,
+          ),
+          const SizedBox(width: AppSpacing.smallGap),
+          Flexible(
+            child: Text(
+              'Pilih folder untuk melihat rincian tagihan.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: mutedTextColor(context)),
             ),
           ),
-          padding: const EdgeInsets.all(AppSpacing.cardPadding),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      gradient: terpilih ? AppColors.gradientPrimary : null,
-                      color: terpilih
-                          ? null
-                          : AppColors.primary.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(
-                      icon,
-                      size: 21,
-                      color: terpilih ? Colors.white : mutedTextColor(context),
-                    ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Folder kategori sebagai objek ilustrasi yang berdiri sendiri —
+/// tanpa card pembungkus, radio, atau checkbox. Interaksinya:
+/// tekan singkat menyusut (0.95), terpilih membesar (1.08) dan
+/// terangkat ~5px dengan label emerald bold; folder lain meredup
+/// tipis (opacity 0.8) tetapi tetap bisa dipilih.
+class _FolderKategori extends StatefulWidget {
+  const _FolderKategori({
+    required this.asset,
+    required this.judul,
+    required this.jumlahTagihan,
+    required this.terpilih,
+    required this.adaKategoriTerpilih,
+    required this.onTap,
+  });
+
+  /// Aset PNG folder 3D asli (dirender apa adanya, tidak diubah).
+  final String asset;
+  final String judul;
+
+  /// Jumlah tagihan belum dibayar kategori ini (untuk badge).
+  final int jumlahTagihan;
+  final bool terpilih;
+
+  /// Ada kategori (lain) yang sedang terpilih.
+  final bool adaKategoriTerpilih;
+  final VoidCallback onTap;
+
+  @override
+  State<_FolderKategori> createState() => _FolderKategoriState();
+}
+
+class _FolderKategoriState extends State<_FolderKategori> {
+  bool _ditekan = false;
+
+  /// Rasio aspek berkas aset asli (1312x1199) agar proporsinya utuh.
+  static const _rasioAset = 1312 / 1199;
+  static const _durasiPindah = Duration(milliseconds: 280);
+  static const _kurva = Curves.easeOutCubic;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final terpilih = widget.terpilih;
+    final redup = !terpilih && widget.adaKategoriTerpilih;
+    final labelNormal = Theme.of(context).colorScheme.onSurface;
+    final labelTerpilih = isDark ? AppColors.success : AppColors.primaryDark;
+
+    return Semantics(
+      button: true,
+      selected: terpilih,
+      label: widget.judul,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          onTapDown: (_) => setState(() => _ditekan = true),
+          onTapUp: (_) => setState(() => _ditekan = false),
+          onTapCancel: () => setState(() => _ditekan = false),
+          child: Padding(
+            // Ruang ekstra di dalam sel agar scale 1.08 tidak
+            // bertabrakan dengan folder sebelah atau terpotong badge.
+            padding: const EdgeInsets.fromLTRB(6, 12, 6, 6),
+            child: AnimatedOpacity(
+              opacity: redup ? 0.8 : 1.0,
+              duration: _durasiPindah,
+              curve: _kurva,
+              child: AnimatedSlide(
+                // -0.035 x tinggi folder ~ -5 logical px.
+                offset: Offset(0, terpilih ? -0.035 : 0),
+                duration: _durasiPindah,
+                curve: _kurva,
+                child: AnimatedScale(
+                  scale: _ditekan ? 0.95 : (terpilih ? 1.08 : 1.0),
+                  duration: _ditekan
+                      ? const Duration(milliseconds: 120)
+                      : _durasiPindah,
+                  curve: _kurva,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final lebarIlustrasi = constraints.maxWidth;
+                          final mentahBadge = lebarIlustrasi * 0.17;
+                          final ukuranBadge = mentahBadge < 24
+                              ? 24.0
+                              : (mentahBadge > 34 ? 34.0 : mentahBadge);
+                          final mentahLabel = lebarIlustrasi * 0.105;
+                          final ukuranLabel = mentahLabel < 15
+                              ? 15.0
+                              : (mentahLabel > 20 ? 20.0 : mentahLabel);
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  AspectRatio(
+                                    aspectRatio: _rasioAset,
+                                    child: Image.asset(
+                                      widget.asset,
+                                      fit: BoxFit.contain,
+                                      semanticLabel: widget.judul,
+                                    ),
+                                  ),
+                                  if (widget.jumlahTagihan > 0)
+                                    Positioned(
+                                      top: lebarIlustrasi * 0.03,
+                                      right: lebarIlustrasi * 0.03,
+                                      child: _BadgeTagihan(
+                                        jumlah: widget.jumlahTagihan,
+                                        ukuran: ukuranBadge,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              // Bayangan tanah lembut di dasar folder;
+                              // sedikit lebih tegas saat terpilih.
+                              FractionallySizedBox(
+                                widthFactor: 0.62,
+                                child: AnimatedContainer(
+                                  duration: _durasiPindah,
+                                  curve: _kurva,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(
+                                      alpha: terpilih ? 0.16 : 0.07,
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.pill,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: terpilih ? 0.16 : 0.07,
+                                        ),
+                                        blurRadius: terpilih ? 10 : 6,
+                                        spreadRadius: -2,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.smallGap),
+                              AnimatedDefaultTextStyle(
+                                duration: _durasiPindah,
+                                curve: _kurva,
+                                style: TextStyle(
+                                  fontSize: ukuranLabel,
+                                  fontWeight: terpilih
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                  color: terpilih ? labelTerpilih : labelNormal,
+                                ),
+                                child: Text(
+                                  widget.judul,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                  const Spacer(),
-                  _CheckBadge(terpilih: terpilih),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.itemGap),
-              Text(
-                judul,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16,
                 ),
               ),
-              const SizedBox(height: 2),
-              Text(subjudul, style: TextStyle(color: mutedTextColor(context))),
-            ],
+            ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Badge lingkaran jumlah tagihan belum dibayar di sudut kanan atas
+/// ilustrasi folder: merah tegas sebagai aksen, angka putih semibold,
+/// border putih tipis, dan soft shadow ringan.
+class _BadgeTagihan extends StatelessWidget {
+  const _BadgeTagihan({required this.jumlah, required this.ukuran});
+
+  final int jumlah;
+  final double ukuran;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: BoxConstraints(minWidth: ukuran, minHeight: ukuran),
+      padding: EdgeInsets.symmetric(horizontal: ukuran * 0.18),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.error,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.error.withValues(alpha: 0.35),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Text(
+        jumlah > 9 ? '9+' : '$jumlah',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: ukuran * 0.45,
+          fontWeight: FontWeight.w700,
+          height: 1,
         ),
       ),
     );
