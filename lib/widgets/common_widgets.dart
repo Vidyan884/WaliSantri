@@ -114,6 +114,8 @@ class SoftTag extends StatelessWidget {
       ),
       child: Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
           // Tag emerald default memakai hijau terang di mode gelap;
           // warna teks eksplisit lain (mis. peringatan) dipertahankan.

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, TileMode;
 
 import 'package:flutter/material.dart';
@@ -68,6 +69,10 @@ class _AkademikScreenState extends State<AkademikScreen> {
   bool _kehadiranTerlihat = false;
   int _kehadiranPlay = 0;
 
+  /// Bertambah tiap tab Akademik dibuka; memutar ulang animasi ID
+  /// card jatuh-digantung (_DigitalSantriCard).
+  int _kartuPlay = 0;
+
   @override
   void initState() {
     super.initState();
@@ -78,6 +83,8 @@ class _AkademikScreenState extends State<AkademikScreen> {
   void didUpdateWidget(AkademikScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isVisible && !oldWidget.isVisible) {
+      // Animasi ID card digantung berputar ulang setiap tab dibuka.
+      _kartuPlay++;
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _periksaVisibilitas(),
       );
@@ -175,7 +182,10 @@ class _AkademikScreenState extends State<AkademikScreen> {
                       flex: 30,
                       child: Align(
                         alignment: Alignment.topCenter,
-                        child: _DigitalSantriCard(width: wideCardW),
+                        child: _DigitalSantriCard(
+                          width: wideCardW,
+                          playTrigger: _kartuPlay,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 20),
@@ -186,6 +196,7 @@ class _AkademikScreenState extends State<AkademikScreen> {
                 Center(
                   child: _DigitalSantriCard(
                     width: (innerW * 0.62).clamp(160.0, 232.0),
+                    playTrigger: _kartuPlay,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -389,11 +400,21 @@ class _AkademikSectionHeader extends StatelessWidget {
 /// identitas di belakangnya mengikuti koordinat aset (kartu pada
 /// x20 y396, ukuran 320x732). Satu skala `width / 360` untuk seluruh
 /// layer sehingga sambungan kail ke slot holder selalu utuh.
-class _DigitalSantriCard extends StatelessWidget {
-  const _DigitalSantriCard({required this.width});
+///
+/// Animasi masuk "digantung": saat [playTrigger] berubah (tab
+/// Akademik dibuka), seluruh komponen — tali lanyard termasuk —
+/// jatuh dari atas viewport lalu bergoyang pendulum yang mengecil
+/// dengan pivot di puncak lanyard, seperti ID card yang baru saja
+/// digantungkan. Reduced motion menonaktifkan animasi ini.
+class _DigitalSantriCard extends StatefulWidget {
+  const _DigitalSantriCard({required this.width, required this.playTrigger});
 
   /// Lebar total komponen (unit aset 360).
   final double width;
+
+  /// Bertambah setiap tab Akademik dibuka; perubahan memutar ulang
+  /// animasi jatuh-digantung.
+  final int playTrigger;
 
   /// Pisahkan field gabungan `Asrama Al-Farabi - Kamar 12` menjadi asrama
   /// dan kamar untuk tampilan kartu, tanpa mengubah model/data sumber.
@@ -410,13 +431,46 @@ class _DigitalSantriCard extends StatelessWidget {
   }
 
   @override
+  State<_DigitalSantriCard> createState() => _DigitalSantriCardState();
+}
+
+class _DigitalSantriCardState extends State<_DigitalSantriCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    );
+    if (widget.playTrigger > 0) _controller.forward();
+  }
+
+  @override
+  void didUpdateWidget(_DigitalSantriCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.playTrigger != oldWidget.playTrigger && widget.playTrigger > 0) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final width = widget.width;
     final scale = width / 360;
     final cardW = 320 * scale;
     final cardH = 732 * scale;
     final k = scale;
     final santri = santriContoh;
-    final pisah = _pisahAsrama(santri.asrama);
+    final pisah = _DigitalSantriCard._pisahAsrama(santri.asrama);
 
     final photoW = cardW * 158 / 320;
     final photoH = cardW * 196 / 320;
@@ -510,7 +564,7 @@ class _DigitalSantriCard extends StatelessWidget {
       );
     }
 
-    return SizedBox(
+    final kartu = SizedBox(
       width: width,
       height: 1150 * scale,
       child: Stack(
@@ -721,6 +775,49 @@ class _DigitalSantriCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+
+    // Animasi masuk "digantung": fase jatuh (t <= landAt) komponen
+    // turun dari atas viewport dengan akselerasi kuadrat (rasa
+    // gravitasi) dan tilt awal kecil yang menghilang; begitu tali
+    // "menegang" di posisi akhir, fase pendulum mengambil alih —
+    // sudut dan pantulan vertikal kecil sama-sama berupa sinus yang
+    // mengecil (damped), berakhir persis di posisi diam. Pivot
+    // rotasi di puncak lanyard (titik atas komponen, origin relatif
+    // pusat = (0, -tinggi/2)) sehingga kartu berayun menggantung,
+    // bukan berputar di tengah badannya. Anak statis diteruskan
+    // sebagai `child` AnimatedBuilder agar pohon kartu (SVG, foto,
+    // teks) tidak dibangun ulang tiap frame.
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return AnimatedBuilder(
+      animation: _controller,
+      child: kartu,
+      builder: (context, child) {
+        if (reduceMotion) return child!;
+        final t = _controller.value;
+        final h = 1150 * scale;
+        const landAt = 0.36;
+        final drop = h * 0.62;
+        final double dy;
+        final double angle;
+        if (t <= landAt) {
+          final f = t / landAt;
+          dy = -drop * (1 - f * f);
+          angle = -0.018 * (1 - f);
+        } else {
+          final u = (t - landAt) / (1 - landAt);
+          angle = 0.06 * math.sin(u * math.pi * 5) * math.exp(-2.4 * u);
+          dy = drop * 0.02 * math.sin(u * math.pi * 4) * math.exp(-3 * u);
+        }
+        return Transform.translate(
+          offset: Offset(0, dy),
+          child: Transform.rotate(
+            angle: angle,
+            origin: Offset(0, -h / 2),
+            child: child,
+          ),
+        );
+      },
     );
   }
 }
@@ -1394,6 +1491,13 @@ class _KehadiranMapelRow extends StatelessWidget {
       if (item.sakit > 0) 'Sakit ${(item.sakit * t).round()}',
     ];
 
+    // Di layar sangat sempit (<340px) tag jam disembunyikan dari baris
+    // nama agar tidak overflow; jam tetap disebut di baris rincian.
+    // MediaQuery (bukan LayoutBuilder) supaya aman di dalam
+    // IntrinsicHeight grid dua kolom.
+    final tagJamTampil = jam != null && MediaQuery.sizeOf(context).width >= 340;
+    final jamDiRincian = tagJamTampil ? null : jam;
+
     return Semantics(
       button: true,
       label: 'Lihat absensi ${item.mapel} per tanggal',
@@ -1428,7 +1532,7 @@ class _KehadiranMapelRow extends StatelessWidget {
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
-                        if (jam != null) ...[
+                        if (tagJamTampil) ...[
                           const SizedBox(width: AppSpacing.smallGap),
                           SoftTag(label: jam!),
                         ],
@@ -1444,7 +1548,8 @@ class _KehadiranMapelRow extends StatelessWidget {
                     Text(
                       '${(item.hadir * t).round()}/${item.totalPertemuan} pertemuan'
                       ' • ${(item.fraksiHadir * 100 * t).round()}%'
-                      '${rincian.isEmpty ? '' : ' • ${rincian.join(' • ')}'}',
+                      '${rincian.isEmpty ? '' : ' • ${rincian.join(' • ')}'}'
+                      '${jamDiRincian == null ? '' : ' • $jamDiRincian'}',
                       style: TextStyle(
                         color: mutedTextColor(context),
                         fontSize: 12,
