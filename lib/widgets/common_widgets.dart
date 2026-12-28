@@ -120,7 +120,7 @@ class SoftTag extends StatelessWidget {
           // Tag emerald default memakai hijau terang di mode gelap;
           // warna teks eksplisit lain (mis. peringatan) dipertahankan.
           color: isDark && textColor == AppColors.primaryDark
-              ? AppColors.primary
+              ? AppColors.successLight
               : textColor,
           fontSize: 11.5,
           fontWeight: FontWeight.w700,

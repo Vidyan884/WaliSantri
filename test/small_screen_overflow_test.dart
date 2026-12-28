@@ -6,7 +6,12 @@ Future<void> _login(WidgetTester tester) async {
   await tester.enterText(find.byType(TextField).first, 'H. Abdul Rahman');
   await tester.enterText(find.byType(TextField).last, '2024-001');
   await tester.ensureVisible(find.text('Masuk'));
+  // Scroll hasil ensureVisible di sheet login diterapkan setelah pump.
+  await tester.pumpAndSettle();
   await tester.tap(find.text('Masuk'));
+  await tester.pumpAndSettle();
+  // Lewati stepper onboarding setelah login pertama.
+  await tester.tap(find.text('Lewati'));
   await tester.pumpAndSettle();
 }
 

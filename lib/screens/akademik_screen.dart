@@ -1,11 +1,12 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter, TileMode;
+import 'dart:ui' show FontFeature, ImageFilter, TileMode;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../app/app_theme.dart';
 import '../data/dummy_data.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/common_widgets.dart';
 
 /// Aset kartu santri digital dan ikon Soft 2.5D yang sama dengan
@@ -40,6 +41,9 @@ abstract final class _AkademikColors {
   static const sageIzin = Color(0xFF7CA98B);
   static const sageIzinBg = Color(0xFFE2EFE3);
   static const mutedGoldSakit = Color(0xFFC9A24B);
+  // Varian terang untuk mode gelap (legenda, bar, label status).
+  static const sageIzinLight = Color(0xFFA9D3B2);
+  static const goldLight = Color(0xFFE7C77E);
 }
 
 /// Halaman Data Akademik — urutan: Pembayaran Akademik, Jadwal,
@@ -878,10 +882,36 @@ class _BarcodeDekoratif extends StatelessWidget {
 class _JadwalHariIni extends StatelessWidget {
   const _JadwalHariIni();
 
+  /// Lebar kolom jam: badge jam terlebar (terukur dari teksnya dengan
+  /// gaya yang sama, termasuk skala teks aksesibilitas) + padding
+  /// horizontal badge. Semua baris memakai lebar kolom yang sama ini
+  /// sehingga badge jam, nama mapel, dan guru lurus ke bawah — tidak
+  /// lagi bergeser per baris mengikuti lebar badge masing-masing
+  /// (mis. "10.15" lebih sempit daripada "07.00" pada font proporsional).
+  double _lebarKolomJam(BuildContext context) {
+    const style = TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w700,
+      fontFeatures: [FontFeature.tabularFigures()],
+    );
+    final scaler = MediaQuery.textScalerOf(context);
+    var widest = 0.0;
+    for (final jadwal in jadwalContoh) {
+      final painter = TextPainter(
+        text: TextSpan(text: jadwal.jam, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout();
+      widest = math.max(widest, painter.width);
+    }
+    return widest + 18; // padding horizontal badgeWaktu (9 × 2)
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final jamColWidth = _lebarKolomJam(context);
 
     Widget badgeWaktu(String jam) {
       return Container(
@@ -896,9 +926,12 @@ class _JadwalHariIni extends StatelessWidget {
           jam,
           maxLines: 1,
           style: TextStyle(
-            color: isDark ? AppColors.primary : AppColors.primaryDark,
+            // Tabular figures: digit selebar seragam; di mode gelap
+            // emerald pekat diganti varian terang agar terbaca.
+            color: isDark ? AppColors.successLight : AppColors.primaryDark,
             fontSize: 11,
             fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       );
@@ -909,15 +942,16 @@ class _JadwalHariIni extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
           color: isDark
-              ? AppColors.infoBg.withValues(alpha: 0.16)
+              ? AppColors.infoBg.withValues(alpha: 0.20)
               : AppColors.infoBg,
           borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
           ruang,
           maxLines: 1,
-          style: const TextStyle(
-            color: AppColors.infoText,
+          style: TextStyle(
+            // infoText pekat nyaris tak terlihat di mode gelap.
+            color: isDark ? AppColors.infoLight : AppColors.infoText,
             fontSize: 11,
             fontWeight: FontWeight.w700,
           ),
@@ -925,20 +959,14 @@ class _JadwalHariIni extends StatelessWidget {
       );
     }
 
+    // Tanpa ikon di depan: teks guru mulai tepat sejajar tepi kiri
+    // nama mapel di atasnya (kolom yang sama).
     Widget guruRow(String guru) {
-      return Row(
-        children: [
-          Icon(Icons.person_outline, size: 14, color: mutedTextColor(context)),
-          const SizedBox(width: 4),
-          Expanded(
-            child: Text(
-              guru,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: mutedTextColor(context), fontSize: 12.5),
-            ),
-          ),
-        ],
+      return Text(
+        guru,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: mutedTextColor(context), fontSize: 12.5),
       );
     }
 
@@ -954,75 +982,60 @@ class _JadwalHariIni extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              // Sempit: badge lokasi pindah ke baris guru agar nama mapel
-              // dan guru tidak terpotong; lebar: tiga kolom sejajar.
-              final stacked = constraints.maxWidth < 360;
+              // Satu pola untuk semua lebar agar kolom-kolomnya lurus:
+              // kolom jam selebar badge terlebar ([jamColWidth]), lalu
+              // kolom isi (mapel + guru, tepi kiri teksnya sama persis).
+              // Badge ruang: di kanan atas sejajar mapel bila lebar
+              // (>= 360); bila sempit, turun ke baris ketiga di kolom
+              // isi agar nama mapel dan guru tidak terpotong.
+              final narrow = constraints.maxWidth < 360;
               return Column(
                 children: [
                   for (var i = 0; i < jadwalContoh.length; i++) ...[
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 9),
-                      child: stacked
-                          ? Column(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: jamColWidth,
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: badgeWaktu(jadwalContoh[i].jam),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  children: [
-                                    badgeWaktu(jadwalContoh[i].jam),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        jadwalContoh[i].mapel,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 14.5,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 5),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: guruRow(jadwalContoh[i].guru),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    badgeRuang(jadwalContoh[i].ruang),
-                                  ],
-                                ),
-                              ],
-                            )
-                          : Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                badgeWaktu(jadwalContoh[i].jam),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        jadwalContoh[i].mapel,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 14.5,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      guruRow(jadwalContoh[i].guru),
-                                    ],
+                                Text(
+                                  jadwalContoh[i].mapel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14.5,
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                badgeRuang(jadwalContoh[i].ruang),
+                                const SizedBox(height: 2),
+                                guruRow(jadwalContoh[i].guru),
+                                if (narrow) ...[
+                                  const SizedBox(height: 5),
+                                  badgeRuang(jadwalContoh[i].ruang),
+                                ],
                               ],
                             ),
+                          ),
+                          if (!narrow) ...[
+                            const SizedBox(width: 8),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: badgeRuang(jadwalContoh[i].ruang),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                     if (i != jadwalContoh.length - 1)
                       Divider(height: 1, color: scheme.outlineVariant),
@@ -1101,6 +1114,16 @@ class _KehadiranBulanIniState extends State<_KehadiranBulanIni>
   @override
   Widget build(BuildContext context) {
     final muted = mutedTextColor(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Varian terang di mode gelap agar titik legenda & segmen bar
+    // (sage/gold redup) tetap terlihat di atas kartu gelap.
+    final hadirColor = isDark ? AppColors.success : AppColors.primary;
+    final izinColor = isDark
+        ? _AkademikColors.sageIzinLight
+        : _AkademikColors.sageIzin;
+    final sakitColor = isDark
+        ? _AkademikColors.goldLight
+        : _AkademikColors.mutedGoldSakit;
     // Guard total 0 (data API kosong) dan clamp agar indikator tidak assert.
     final persen = _totalHari == 0
         ? 0.0
@@ -1177,19 +1200,19 @@ class _KehadiranBulanIniState extends State<_KehadiranBulanIni>
                           child: Column(
                             children: [
                               _LegendaKehadiran(
-                                warna: AppColors.primary,
+                                warna: hadirColor,
                                 label: 'Hadir',
                                 jumlah: (_hadir * _hadirAnim.value).round(),
                               ),
                               const SizedBox(height: 10),
                               _LegendaKehadiran(
-                                warna: _AkademikColors.sageIzin,
+                                warna: izinColor,
                                 label: 'Izin',
                                 jumlah: (_izin * _izinAnim.value).round(),
                               ),
                               const SizedBox(height: 10),
                               _LegendaKehadiran(
-                                warna: _AkademikColors.mutedGoldSakit,
+                                warna: sakitColor,
                                 label: 'Sakit',
                                 jumlah: (_sakit * _sakitAnim.value).round(),
                               ),
@@ -1220,23 +1243,17 @@ class _KehadiranBulanIniState extends State<_KehadiranBulanIni>
                                 SizedBox(
                                   width: seg(_hadir, _hadirAnim.value),
                                   height: 10,
-                                  child: const ColoredBox(
-                                    color: AppColors.primary,
-                                  ),
+                                  child: ColoredBox(color: hadirColor),
                                 ),
                                 SizedBox(
                                   width: seg(_izin, _izinAnim.value),
                                   height: 10,
-                                  child: const ColoredBox(
-                                    color: _AkademikColors.sageIzin,
-                                  ),
+                                  child: ColoredBox(color: izinColor),
                                 ),
                                 SizedBox(
                                   width: seg(_sakit, _sakitAnim.value),
                                   height: 10,
-                                  child: const ColoredBox(
-                                    color: _AkademikColors.mutedGoldSakit,
-                                  ),
+                                  child: ColoredBox(color: sakitColor),
                                 ),
                               ],
                             ),
@@ -1475,16 +1492,21 @@ class _KehadiranMapelRow extends StatelessWidget {
 
   // Ambang warna kehadiran: baik = emerald, sedang = kuning
   // gelap, rendah = merah gelap.
-  static Color _warna(double fraksi) {
-    if (fraksi >= 0.90) return AppColors.primary;
-    if (fraksi >= 0.75) return AppColors.warningText;
-    return AppColors.dangerText;
+  static Color _warna(double fraksi, bool isDark) {
+    if (fraksi >= 0.90) {
+      return isDark ? AppColors.success : AppColors.primary;
+    }
+    if (fraksi >= 0.75) {
+      return isDark ? AppColors.warningLight : AppColors.warningText;
+    }
+    return isDark ? AppColors.dangerLight : AppColors.dangerText;
   }
 
   @override
   Widget build(BuildContext context) {
     final t = progress.clamp(0.0, 1.0);
-    final warna = _warna(item.fraksiHadir);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final warna = _warna(item.fraksiHadir, isDark);
 
     final rincian = <String>[
       if (item.izin > 0) 'Izin ${(item.izin * t).round()}',
@@ -1600,11 +1622,17 @@ extension on _FilterAbsensi {
 
 // Warna & ikon per status absensi harian — selaras legenda kartu
 // Kehadiran (hadir = emerald, izin = sage, sakit = gold redup).
-Color _warnaStatusHarian(StatusKehadiranHarian status) => switch (status) {
-  StatusKehadiranHarian.hadir => AppColors.primary,
-  StatusKehadiranHarian.izin => _AkademikColors.sageIzin,
-  StatusKehadiranHarian.sakit => _AkademikColors.mutedGoldSakit,
-};
+// Di mode gelap dipakai varian terang: warna pekat/redup di atas
+// latar gelap alpha rendah nyaris tak terbaca.
+Color _warnaStatusHarian(StatusKehadiranHarian status, {bool isDark = false}) =>
+    switch (status) {
+      StatusKehadiranHarian.hadir =>
+        isDark ? AppColors.successLight : AppColors.primary,
+      StatusKehadiranHarian.izin =>
+        isDark ? _AkademikColors.sageIzinLight : _AkademikColors.sageIzin,
+      StatusKehadiranHarian.sakit =>
+        isDark ? _AkademikColors.goldLight : _AkademikColors.mutedGoldSakit,
+    };
 
 Color _bgStatusHarian(StatusKehadiranHarian status) => switch (status) {
   StatusKehadiranHarian.hadir => AppColors.successBg,
@@ -1917,13 +1945,16 @@ class _BarisAbsensiHarian extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               color: isDark
-                  ? _warnaStatusHarian(status).withValues(alpha: 0.18)
+                  ? _warnaStatusHarian(
+                      status,
+                      isDark: true,
+                    ).withValues(alpha: 0.18)
                   : _bgStatusHarian(status),
               borderRadius: BorderRadius.circular(AppRadius.medium),
             ),
             child: Icon(
               _ikonStatusHarian(status),
-              color: _warnaStatusHarian(status),
+              color: _warnaStatusHarian(status, isDark: isDark),
             ),
           ),
           const SizedBox(width: AppSpacing.itemGap),
@@ -1947,7 +1978,7 @@ class _BarisAbsensiHarian extends StatelessWidget {
           SoftTag(
             label: status.label,
             backgroundColor: _bgStatusHarian(status),
-            textColor: _warnaStatusHarian(status),
+            textColor: _warnaStatusHarian(status, isDark: isDark),
           ),
         ],
       ),
@@ -1971,10 +2002,10 @@ class _ComingSoonNilai extends StatelessWidget {
   ];
 
   void _ingatkan(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Siap! Kami akan kabari saat fitur nilai tersedia.'),
-      ),
+    AppToast.success(
+      context,
+      title: 'Siap, tercatat!',
+      message: 'Kami akan kabari saat fitur nilai tersedia.',
     );
   }
 

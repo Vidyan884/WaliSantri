@@ -8,7 +8,7 @@ import '../app/app_theme.dart';
 import '../widgets/splash_background_painter.dart';
 
 /// Splash screen dengan komposisi geometris referensi (virtual canvas
-/// 300×550): garis Islamic arch terbentuk, sparkle muncul bergantian,
+/// 300×550): bentuk geometris & medali terbentuk, sparkle muncul bergantian,
 /// logo resmi Al-Amien muncul (fade + scale), wordmark "WaliSantri.",
 /// "AL-AMIEN", tagline, dan progress indicator di bagian bawah — seluruhnya
 /// dalam durasi existing. Setelah animasi selesai foreground memudar
@@ -37,8 +37,8 @@ class _SplashScreenState extends State<SplashScreen>
   Timer? _timer;
   bool _selesai = false;
 
-  // Background: garis arch terbentuk halus, sparkle muncul staggered.
-  late final Animation<double> _archReveal;
+  // Background: bentuk geometris terbentuk halus, sparkle muncul staggered.
+  late final Animation<double> _shapesReveal;
   late final List<Animation<double>> _sparkleAnims;
 
   // Logo resmi: fade + scale 0.85 → 1.
@@ -63,10 +63,10 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(milliseconds: 2300),
     );
 
-    // Urutan: arch terbentuk → sparkle staggered → logo → wordmark →
+    // Urutan: bentuk terbentuk → sparkle staggered → logo → wordmark →
     // AL-AMIEN → tagline → progress. Semua interval relatif terhadap
     // durasi controller existing (2300ms) — tidak ada waktu tunggu baru.
-    _archReveal = Tween<double>(begin: 0, end: 1).animate(
+    _shapesReveal = Tween<double>(begin: 0, end: 1).animate(
       CurvedAnimation(
         parent: _controller,
         curve: const Interval(0.02, 0.40, curve: Curves.easeInOutCubic),
@@ -196,14 +196,14 @@ class _SplashScreenState extends State<SplashScreen>
         body: Stack(
           children: [
             // Background geometris bersama Login Screen. Bidang utama
-            // langsung tampil; garis arch & sparkle tereveal oleh controller
+            // langsung tampil; bentuk geometris & sparkle tereveal oleh controller
             // yang sama. Background tidak ikut fade-out agar transisi ke
             // Login seamless dalam satu kanvas yang sama.
             AnimatedBuilder(
               animation: _controller,
               builder: (context, _) => Positioned.fill(
                 child: IslamicEmeraldBackground(
-                  archReveal: reduceMotion ? 1 : _archReveal.value,
+                  shapesReveal: reduceMotion ? 1 : _shapesReveal.value,
                   sparkleValues: reduceMotion
                       ? const [1, 1, 1, 1, 1, 1]
                       : [for (final a in _sparkleAnims) a.value],

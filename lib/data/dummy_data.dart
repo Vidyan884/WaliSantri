@@ -89,6 +89,51 @@ class RiwayatPembayaran {
   final StatusPembayaran status;
 }
 
+/// Kategori notifikasi di Pusat Notifikasi — menentukan ilustrasi
+/// SVG dan warna aksen kartunya.
+enum KategoriNotifikasi { tagihan, pembayaran, akademik, kehadiran, pengumuman }
+
+extension KategoriNotifikasiLabel on KategoriNotifikasi {
+  String get label => switch (this) {
+    KategoriNotifikasi.tagihan => 'Tagihan',
+    KategoriNotifikasi.pembayaran => 'Pembayaran',
+    KategoriNotifikasi.akademik => 'Akademik',
+    KategoriNotifikasi.kehadiran => 'Kehadiran',
+    KategoriNotifikasi.pengumuman => 'Pengumuman',
+  };
+}
+
+/// Satu notifikasi untuk wali santri (data contoh sementara, sama
+/// seperti data lain di file ini — nanti dipetakan dari respons API).
+class Notifikasi {
+  const Notifikasi({
+    required this.id,
+    required this.judul,
+    required this.isi,
+    required this.waktu,
+    required this.kategori,
+    required this.sudahDibaca,
+  });
+
+  final String id;
+  final String judul;
+  final String isi;
+
+  /// Label waktu tampil, mis. "Hari ini • 08.00" atau "Kemarin • 19.30".
+  final String waktu;
+  final KategoriNotifikasi kategori;
+  final bool sudahDibaca;
+
+  Notifikasi copyWith({bool? sudahDibaca}) => Notifikasi(
+    id: id,
+    judul: judul,
+    isi: isi,
+    waktu: waktu,
+    kategori: kategori,
+    sudahDibaca: sudahDibaca ?? this.sudahDibaca,
+  );
+}
+
 class JadwalPelajaran {
   const JadwalPelajaran({
     required this.jam,
@@ -170,6 +215,11 @@ const Santri santriContoh = Santri(
   hubunganWali: 'Ayah kandung',
 );
 
+/// Status kehadiran santri hari ini untuk kartu "Kehadiran hari ini"
+/// di Dashboard (contoh; nanti dari API absensi harian).
+const StatusKehadiranHarian statusKehadiranHariIniContoh =
+    StatusKehadiranHarian.hadir;
+
 /// Ringkasan kehadiran bulan ini — satu sumber untuk Dashboard & Akademik.
 const int hadirContoh = 22;
 const int izinContoh = 1;
@@ -246,6 +296,71 @@ const List<RiwayatPembayaran> riwayatContoh = [
     metode: 'Bank Al-Amien',
     nominal: 450000,
     status: StatusPembayaran.menunggu,
+  ),
+];
+
+/// Contoh notifikasi wali santri, urut terbaru di atas. Dua yang
+/// teratas belum dibaca (sesuai badge lonceng di beranda utama).
+const List<Notifikasi> notifikasiContoh = [
+  Notifikasi(
+    id: 'notif-spp-desember',
+    judul: 'Tagihan SPP Desember akan jatuh tempo',
+    isi:
+        'SPP Desember 2026 sebesar Rp450.000 jatuh tempo '
+        '10 Desember 2026. Silakan bayar lewat menu Bayar.',
+    waktu: 'Hari ini • 08.00',
+    kategori: KategoriNotifikasi.tagihan,
+    sudahDibaca: false,
+  ),
+  Notifikasi(
+    id: 'notif-pembayaran-diterima',
+    judul: 'Pembayaran diterima',
+    isi:
+        'Pembayaran SPP November 2026 sebesar Rp450.000 via '
+        'Bank Al-Amien telah diterima. Terima kasih.',
+    waktu: 'Kemarin • 19.30',
+    kategori: KategoriNotifikasi.pembayaran,
+    sudahDibaca: false,
+  ),
+  Notifikasi(
+    id: 'notif-pertemuan-wali',
+    judul: 'Pertemuan wali santri',
+    isi:
+        'Pertemuan wali santri dilaksanakan Sabtu, '
+        '19 Desember 2026 pukul 09.00 di aula pondok.',
+    waktu: 'Kemarin • 07.15',
+    kategori: KategoriNotifikasi.pengumuman,
+    sudahDibaca: true,
+  ),
+  Notifikasi(
+    id: 'notif-kehadiran',
+    judul: 'Keterangan kehadiran Ahmad Fauzi Rahman',
+    isi:
+        'Ahmad Fauzi Rahman tercatat izin pada pelajaran '
+        'Matematika hari ini. Detailnya ada di halaman Akademik.',
+    waktu: 'Senin • 07.05',
+    kategori: KategoriNotifikasi.kehadiran,
+    sudahDibaca: true,
+  ),
+  Notifikasi(
+    id: 'notif-biaya-makan',
+    judul: 'Tagihan biaya makan Desember',
+    isi:
+        'Biaya Makan Santri Desember 2026 sebesar Rp300.000 '
+        'akan jatuh tempo 10 Desember 2026.',
+    waktu: '9 Des 2026 • 08.00',
+    kategori: KategoriNotifikasi.tagihan,
+    sudahDibaca: true,
+  ),
+  Notifikasi(
+    id: 'notif-cash-diterima',
+    judul: 'Pembayaran tunai diterima',
+    isi:
+        'Pembayaran tunai Asrama November 2026 sebesar Rp300.000 '
+        'telah diterima bendahara pondok.',
+    waktu: '8 Nov 2026 • 10.20',
+    kategori: KategoriNotifikasi.pembayaran,
+    sudahDibaca: true,
   ),
 ];
 

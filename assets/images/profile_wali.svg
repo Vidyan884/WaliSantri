@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Foto profil wali santri: ilustrasi kepala-bahu pria berpeci
+       dengan latar hijau sage lembut (dipakai sebagai avatar
+       lingkaran di navbar & kartu profil Pengaturan). -->
+  <rect width="200" height="200" fill="#DDEBD9"/>
+  <circle cx="100" cy="104" r="78" fill="#CDE3CB"/>
+  <!-- baju koko -->
+  <path d="M28 200 C28 160 58 148 80 141 L120 141 C142 148 172 160 172 200 Z" fill="#F8F1DE"/>
+  <path d="M80 141 C64 148 42 162 36 200 L58 200 C62 176 72 158 86 148 Z" fill="#EFE3C8"/>
+  <!-- leher -->
+  <rect x="88" y="116" width="24" height="30" rx="7" fill="#EEC39C"/>
+  <!-- telinga -->
+  <ellipse cx="60" cy="98" rx="10" ry="15" fill="#F9CBA3"/>
+  <ellipse cx="140" cy="98" rx="10" ry="15" fill="#F9CBA3"/>
+  <!-- wajah -->
+  <ellipse cx="100" cy="93" rx="43" ry="50" fill="#FBD3AC"/>
+  <!-- kerah & kancing koko -->
+  <path d="M84 138 L100 157 L116 138 L108 137 L100 147 L92 137 Z" fill="#047857"/>
+  <circle cx="100" cy="168" r="4" fill="#047857"/>
+  <!-- peci hitam -->
+  <path d="M57 74 C57 38 76 22 100 22 C124 22 143 38 143 74 C143 80 139 83 132 83 L68 83 C61 83 57 80 57 74 Z" fill="#1F2937"/>
+  <path d="M57 74 C57 38 76 22 100 22 L100 83 L68 83 C61 83 57 80 57 74 Z" fill="#2B3648" opacity="0.55"/>
+  <!-- alis -->
+  <path d="M74 94 Q84 88 94 93" fill="none" stroke="#6B4632" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M106 93 Q116 88 126 94" fill="none" stroke="#6B4632" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- mata -->
+  <ellipse cx="84" cy="103" rx="3.6" ry="5.2" fill="#2B211C"/>
+  <ellipse cx="116" cy="103" rx="3.6" ry="5.2" fill="#2B211C"/>
+  <!-- hidung -->
+  <path d="M101 106 L98 118 Q100 122 105 120" fill="none" stroke="#DEA173" stroke-width="3" stroke-linecap="round"/>
+  <!-- pipi -->
+  <ellipse cx="74" cy="117" rx="8" ry="4.5" fill="#F5A08C" opacity="0.45"/>
+  <ellipse cx="126" cy="117" rx="8" ry="4.5" fill="#F5A08C" opacity="0.45"/>
+  <!-- senyum -->
+  <path d="M89 127 Q100 135 111 127" fill="none" stroke="#B4654A" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../app/app_theme.dart';
 import '../data/dummy_data.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/logout_confirmation.dart';
+import '../widgets/profile_avatar.dart';
 
 /// Halaman Pengaturan: kartu profil wali (badge terverifikasi +
 /// tombol Ubah Profil), lalu grup menu Akun & Keamanan, Preferensi
@@ -50,24 +52,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _konfirmasiKeluar() async {
-    final ya = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Keluar dari WaliSantri?'),
-        content: const Text('Anda akan keluar dan kembali ke halaman login.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Keluar'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || ya != true) return;
+    // Dialog yang sama dengan tombol power di navbar.
+    if (!await showLogoutConfirmation(context)) return;
+    if (!mounted) return;
     widget.onLogout();
   }
 
@@ -287,16 +274,7 @@ class _KartuProfil extends StatelessWidget {
         Stack(
           clipBehavior: Clip.none,
           children: [
-            Container(
-              width: 56,
-              height: 56,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                gradient: AppColors.gradientPrimary,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.person, color: Colors.white, size: 29),
-            ),
+            const ProfileAvatar(size: 56),
             Positioned(
               right: 0,
               bottom: 0,

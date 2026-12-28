@@ -11,7 +11,12 @@ Future<void> _login(WidgetTester tester) async {
   await tester.enterText(find.byType(TextField).first, 'H. Abdul Rahman');
   await tester.enterText(find.byType(TextField).last, '2024-001');
   await tester.ensureVisible(find.text('Masuk'));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('Masuk'));
+  await tester.pumpAndSettle();
+  // Stepper onboarding tampil setelah login pertama — lewati agar
+  // masuk ke Dashboard (seperti pengguna yang memilih Lewati).
+  await tester.tap(find.text('Lewati'));
   await tester.pumpAndSettle();
 }
 
@@ -269,8 +274,10 @@ void main() {
     await tester.ensureVisible(find.text('Ingatkan Saya'));
     await tester.tap(find.text('Ingatkan Saya'));
     await tester.pump(const Duration(milliseconds: 600));
+    // Toast AppToast: judul + pesan sebagai dua Text terpisah.
+    expect(find.text('Siap, tercatat!'), findsOneWidget);
     expect(
-      find.text('Siap! Kami akan kabari saat fitur nilai tersedia.'),
+      find.text('Kami akan kabari saat fitur nilai tersedia.'),
       findsOneWidget,
     );
   });
@@ -305,9 +312,12 @@ void main() {
     expect(find.text('Masukkan nama wali Anda.'), findsNothing);
     expect(find.text('Masukkan NIS santri Anda.'), findsOneWidget);
 
-    // Nama wali + NIS santri terisi -> masuk ke Dashboard.
+    // Nama wali + NIS santri terisi -> stepper onboarding -> Dashboard.
     await tester.enterText(find.byType(TextField).last, '2024-001');
     await tester.tap(find.text('Masuk'));
+    await tester.pumpAndSettle();
+    expect(find.text('SELAMAT DATANG'), findsOneWidget);
+    await tester.tap(find.text('Lewati'));
     await tester.pumpAndSettle();
     expect(find.text('KARTU SANTRI DIGITAL'), findsOneWidget);
 

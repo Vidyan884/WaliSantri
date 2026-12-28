@@ -47,6 +47,13 @@ class AppColors {
 
   static const success = Color(0xFF10B981);
   static const warning = Color(0xFFE8A23A);
+  // Varian terang untuk teks/aksen kecil di mode gelap — warna gelap
+  // spektrum yang sama (emerald/biru/amber/rose pekat) nyaris tak
+  // terbaca di atas permukaan gelap.
+  static const successLight = Color(0xFF34D399);
+  static const infoLight = Color(0xFF7DD3FC);
+  static const warningLight = Color(0xFFFBBF24);
+  static const dangerLight = Color(0xFFFB7185);
   static const error = errorToken;
   static const successText = forest;
   static const successBg = Color(0xFFD1FAE5);
@@ -261,6 +268,19 @@ ThemeData buildAppTheme(Brightness brightness) {
         foregroundColor: AppColors.forest,
         textStyle: jakarta(14, FontWeight.w700, color: AppColors.forest),
       ),
+    ),
+    // Fallback bila ada SnackBar polos di tempat lain — toast utama
+    // memakai AppToast (lib/widgets/app_toast.dart).
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: isDark ? AppColors.cardDark : AppColors.forest,
+      elevation: 8,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+      ),
+      contentTextStyle: jakarta(13.5, FontWeight.w500, color: Colors.white),
+      actionTextColor: AppColors.limeAccent,
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(

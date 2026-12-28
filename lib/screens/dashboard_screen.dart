@@ -156,6 +156,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // Status masuk/tidak hari ini — hal pertama yang
+                    // perlu diketahui wali, sebelum identitas santri.
+                    _Entrance(
+                      child: _KehadiranHariIni(
+                        onTap: () => widget.onGoToTab(1),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
                     // Identitas santri ringkas (label kartu santri tetap di sini).
                     _Entrance(
                       child: _KartuSantriRingkas(
@@ -330,6 +338,7 @@ class _HeaderSantriState extends State<_HeaderSantri>
 
   @override
   Widget build(BuildContext context) {
+    final statusHariIni = _kontenStatusHariIni();
     WidgetsBinding.instance.addPostFrameCallback((_) => _measureGreeting());
     return ClipRRect(
       borderRadius: const BorderRadius.only(
@@ -444,6 +453,45 @@ class _HeaderSantriState extends State<_HeaderSantri>
                                 fontSize: 23,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -0.3,
+                              ),
+                            ),
+                            const SizedBox(height: 7),
+                            // Status masuk/tidak hari ini langsung
+                            // terlihat di layar pertama; rincian &
+                            // tautan detailnya ada di kartu
+                            // [_KehadiranHariIni] di bawah hero.
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.pill,
+                                ),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    statusHariIni.ikon,
+                                    size: 14,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    statusHariIni.pill,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -944,6 +992,186 @@ class _KartuSantriRingkas extends StatelessWidget {
             child: const Text('Lihat Profil'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Konten status kehadiran hari ini, dipakai bersama oleh pill di
+/// hero Dashboard (langsung terlihat di layar pertama) dan kartu
+/// [_KehadiranHariIni] di bawahnya.
+({String pill, String judul, String detail, IconData ikon, Color warnaLight, Color warnaDark, Color bgLight})
+_kontenStatusHariIni() {
+  return switch (statusKehadiranHariIniContoh) {
+    StatusKehadiranHarian.hadir => (
+      pill: 'Masuk hari ini',
+      judul: 'Masuk hari ini',
+      detail: jadwalContoh.isEmpty
+          ? 'Tercatat hadir di kelas'
+          : 'Tercatat hadir • Pelajaran pertama ${jadwalContoh.first.jam}',
+      ikon: Icons.check,
+      warnaLight: _DashColors.emeraldDark,
+      warnaDark: AppColors.successLight,
+      bgLight: AppColors.successBg,
+    ),
+    StatusKehadiranHarian.izin => (
+      pill: 'Izin hari ini',
+      judul: 'Izin hari ini',
+      detail: 'Tidak masuk hari ini dengan izin',
+      ikon: Icons.assignment_outlined,
+      warnaLight: _DashColors.emeraldDark,
+      warnaDark: AppColors.softSage,
+      bgLight: _DashColors.softSage,
+    ),
+    StatusKehadiranHarian.sakit => (
+      pill: 'Sakit hari ini',
+      judul: 'Sakit hari ini',
+      detail: 'Tidak masuk hari ini karena sakit',
+      ikon: Icons.healing_outlined,
+      warnaLight: AppColors.warningText,
+      warnaDark: AppColors.warningLight,
+      bgLight: AppColors.warningBg,
+    ),
+  };
+}
+
+/// Kartu status kehadiran hari ini: memberi tahu wali secara
+/// sekilas apakah santri masuk atau tidak hari ini, lengkap dengan
+/// tanggalnya. Statusnya mengikuti [statusKehadiranHariIniContoh]
+/// (nanti dari API absensi harian) dan tampilannya menyesuaikan:
+/// hadir = hijau, izin = sage, sakit = emas. Ketuk kartu membuka
+/// detail kehadiran di tab Akademik.
+class _KehadiranHariIni extends StatelessWidget {
+  const _KehadiranHariIni({required this.onTap});
+
+  final VoidCallback onTap;
+
+  static String _tanggalHariIni() {
+    const hari = [
+      'Senin',
+      'Selasa',
+      'Rabu',
+      'Kamis',
+      'Jumat',
+      'Sabtu',
+      'Minggu',
+    ];
+    const bulan = [
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ];
+    final now = DateTime.now();
+    return '${hari[now.weekday - 1]}, ${now.day} ${bulan[now.month - 1]} '
+        '${now.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final status = statusKehadiranHariIniContoh;
+    final konten = _kontenStatusHariIni();
+    final judul = konten.judul;
+    final detail = konten.detail;
+    final ikon = konten.ikon;
+    final warna = isDark ? konten.warnaDark : konten.warnaLight;
+    final bg = konten.bgLight;
+
+    return Semantics(
+      button: true,
+      label: 'Kehadiran hari ini: $judul. Lihat detail di Akademik',
+      child: AppCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              width: 50,
+              height: 50,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isDark ? warna.withValues(alpha: 0.18) : bg,
+              ),
+              child: Icon(ikon, color: warna, size: 26),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'KEHADIRAN HARI INI',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      letterSpacing: 1.1,
+                      fontWeight: FontWeight.w700,
+                      color: warna,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    judul,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      color: isDark
+                          ? Colors.white
+                          : _DashColors.primaryText,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${santriContoh.nama} • ${_tanggalHariIni()}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: mutedTextColor(context),
+                    ),
+                  ),
+                  Text(
+                    detail,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: mutedTextColor(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SoftTag(
+                  label: status.label,
+                  backgroundColor: bg,
+                  textColor: isDark ? warna : _DashColors.primaryText,
+                ),
+                const SizedBox(height: 6),
+                Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: mutedTextColor(context),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

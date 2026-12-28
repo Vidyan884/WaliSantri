@@ -21,11 +21,13 @@ abstract final class SplashLoginMotion {
   static double curved(double masterProgress) =>
       Curves.easeOutCubic.transform(masterProgress.clamp(0.0, 1.0));
 
-  /// Skala uniform virtual canvas 300×550 → viewport, contain-fit +
-  /// center, dibatasi 1.6 agar proporsi referensi tidak meledak pada
-  /// tablet/desktop berukuran besar (warna dasar tetap mengisi viewport).
+  /// Skala uniform virtual canvas 300×550 → viewport aktual,
+  /// contain-fit + center TANPA batas atas: branding selalu mengisi
+  /// tinggi layar yang sebenarnya (fullscreen di tablet/desktop/
+  /// browser), tidak berhenti di skala tinggi HP. Di layar HP biasa
+  /// lebar yang membatasi sehingga tampilannya tidak berubah.
   static double scaleFor(Size size) =>
-      math.min(math.min(size.width / 300, size.height / 550), 1.6);
+      math.min(size.width / 300, size.height / 550);
 
   /// Faktor fade-out elemen splash non-shared (AL-AMIEN/tagline/progress)
   /// selama 40% awal fase gerakan.
@@ -33,25 +35,35 @@ abstract final class SplashLoginMotion {
       1 - (phase2Raw / 0.4).clamp(0.0, 1.0);
 }
 
-/// Background geometris bersama Splash Screen & Login Screen — digambar
-/// native dengan [CustomPainter] dari virtual canvas referensi 300×550:
-/// bidang forest green, satu bidang Islamic arch besar, dua garis arch
-/// konsentris (path SVG referensi apa adanya), dan enam sparkle lime pada
-/// koordinat exact. Transformasi uniform contain-fit + center ke viewport
-/// aktual; warna dasar diperluas memenuhi viewport.
+/// Background bersama Splash Screen & Login Screen — didesain ulang
+/// dari pola arch lama menjadi komposisi geometris ala referensi
+/// Crypto Wallet (gradasi lembut + glow + bentuk melayang), tetapi
+/// tetap dalam palet aplikasi:
 ///
-/// Dipakai identik oleh Splash (dengan reveal animasi) dan Login (statis,
-/// reveal penuh) sehingga perpindahan terasa satu kanvas yang sama.
+/// 1. Gradasi diagonal [AppColors.gradientSantri] memenuhi viewport,
+///    ditambah tiga glow radial lime/sage di koordinat viewport
+///    (tetap terasa di layar tinggi yang lebih besar dari kanvas virtual),
+/// 2. Medali bintang delapan samar di tengah atas kanvas virtual
+///    300×550 sebagai identitas Islami pengganti garis arch,
+/// 3. Bentuk geometris melayang (ring, belah ketupat, titik) di tepi
+///    kiri/kanan — echo koin & piramida referensi — yang muncul
+///    bertahap mengikuti [shapesReveal],
+/// 4. Enam sparkle lime dengan kemunculan staggered per-elemen.
+///
+/// Transformasi uniform contain-fit + center dari virtual canvas
+/// 300×550 ke viewport aktual, sama seperti sebelumnya, sehingga
+/// posisi branding Splash/Login tidak berubah.
 class IslamicEmeraldBackground extends StatelessWidget {
   const IslamicEmeraldBackground({
     super.key,
-    this.archReveal = 1,
+    this.shapesReveal = 1,
     this.sparkleValues = _fullSparkles,
     this.twinklePhase = 0,
   });
 
-  /// Fraksi garis arch yang sudah terbentuk (0–1, stroke reveal).
-  final double archReveal;
+  /// Fraksi bentuk geometris (medali + bentuk melayang) yang sudah
+  /// terbentuk (0–1, fade + scale halus per bentuk).
+  final double shapesReveal;
 
   /// Nilai kemunculan tiap sparkle (6 elemen, sudah curve per-elemen).
   final List<double> sparkleValues;
@@ -66,7 +78,7 @@ class IslamicEmeraldBackground extends StatelessWidget {
     return RepaintBoundary(
       child: CustomPaint(
         painter: SplashBackgroundPainter(
-          archReveal: archReveal,
+          shapesReveal: shapesReveal,
           sparkleValues: sparkleValues,
           twinklePhase: twinklePhase,
         ),
@@ -77,13 +89,13 @@ class IslamicEmeraldBackground extends StatelessWidget {
 
 class SplashBackgroundPainter extends CustomPainter {
   const SplashBackgroundPainter({
-    this.archReveal = 1,
+    this.shapesReveal = 1,
     this.sparkleValues = const [1, 1, 1, 1, 1, 1],
     this.twinklePhase = 0,
   });
 
-  /// Fraksi garis arch yang sudah terbentuk (0–1, stroke reveal).
-  final double archReveal;
+  /// Fraksi bentuk geometris yang sudah terbentuk (0–1).
+  final double shapesReveal;
 
   /// Nilai kemunculan tiap sparkle (6 elemen, sudah curve per-elemen).
   final List<double> sparkleValues;
@@ -91,22 +103,16 @@ class SplashBackgroundPainter extends CustomPainter {
   /// Fase twinkle halus 0–1 (0 = statis pada ukuran akhir).
   final double twinklePhase;
 
-  // Koordinat exact pada virtual canvas 300 × 550:
+  // Koordinat exact pada virtual canvas 300 × 550 untuk sparkle:
   // (x, y, radius, jenis) — jenis: 0 primary star, 1 small star, 2 dot.
   static const _spots = <(double, double, double, int)>[
-    (48, 115, 9, 0),
-    (248, 82, 2.4, 2),
-    (258, 185, 7, 0),
-    (36, 292, 1.8, 2),
-    (248, 365, 5, 1),
-    (77, 407, 1.8, 2),
+    (64, 150, 8, 0),
+    (238, 66, 2.4, 2),
+    (264, 248, 6.5, 0),
+    (28, 392, 1.8, 2),
+    (252, 338, 5, 1),
+    (72, 492, 1.8, 2),
   ];
-
-  /// Batas bawah virtual tempat sisi vertikal arch diperpanjang.
-  /// Pada aspek referensi (300×550) perpanjangan ini terpotong viewport
-  /// persis seperti path referensi; pada viewport lebih tinggi garis arch
-  /// tetap berlanjut hingga batas bawah layar tanpa margin.
-  static const _extendedBottom = 760.0;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -123,84 +129,172 @@ class SplashBackgroundPainter extends CustomPainter {
     canvas.save();
     canvas.translate(dx, dy);
     canvas.scale(s);
-    _paintArchField(canvas);
-    _paintArchLines(canvas);
+    _paintMedallion(canvas);
+    _paintFloatingShapes(canvas);
     _paintSparkles(canvas);
     canvas.restore();
   }
 
-  /// Bidang utama forest green solid memenuhi viewport.
+  /// Gradasi diagonal deep green → forest → emerald memenuhi viewport,
+  /// ditambah glow radial lembut lime/sage di koordinat viewport agar
+  /// layar yang lebih tinggi dari kanvas virtual tetap berpenghuni.
   void _paintBase(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
     canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = AppColors.primaryForest,
+      rect,
+      Paint()..shader = AppColors.gradientSantri.createShader(rect),
+    );
+
+    final glowR = math.min(size.width, size.height);
+    void glow(Offset center, double radius, Color color) {
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [color, const Color(0x00000000)],
+          ).createShader(Rect.fromCircle(center: center, radius: radius)),
+      );
+    }
+
+    glow(
+      Offset(size.width * 0.06, size.height * 0.08),
+      glowR * 0.55,
+      AppColors.limeAccent.withValues(alpha: 0.16),
+    );
+    glow(
+      Offset(size.width * 0.94, size.height * 0.32),
+      glowR * 0.5,
+      AppColors.softSage.withValues(alpha: 0.12),
+    );
+    glow(
+      Offset(size.width * 0.08, size.height * 0.96),
+      glowR * 0.45,
+      AppColors.mutedSage.withValues(alpha: 0.10),
     );
   }
 
-  /// Outer filled arch persis referensi (control point tidak diubah);
-  /// hanya ujung vertikal bawah diperpanjang melewati canvas virtual.
-  Path _outerArchPath() {
-    return Path()
-      ..moveTo(-80, _extendedBottom)
-      ..lineTo(-80, 300)
-      ..quadraticBezierTo(-80, 90, 150, -30)
-      ..quadraticBezierTo(380, 90, 380, 300)
-      ..lineTo(380, _extendedBottom)
-      ..close();
+  /// Medali geometris samar (persegi terotasi 45° + ring dalam)
+  /// di tengah atas kanvas — identitas Islami pengganti arch.
+  /// Persegi tegaknya sengaja tidak digambar: garis vertikal/
+  /// horizontalnya terlihat “kotak” memotong di belakang wordmark.
+  void _paintMedallion(Canvas canvas) {
+    final reveal = shapesReveal.clamp(0.0, 1.0);
+    if (reveal <= 0) return;
+    final center = const Offset(150, 185);
+    const r = 105.0;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1
+      ..color = AppColors.softSage.withValues(alpha: 0.09 * reveal);
+
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    final scale = 0.92 + 0.08 * reveal;
+    canvas.scale(scale);
+    canvas.translate(-center.dx, -center.dy);
+
+    for (final turn in const [math.pi / 4]) {
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.rotate(turn);
+      final half = r * 0.72;
+      final square = Rect.fromCenter(
+        center: Offset.zero,
+        width: half * 2,
+        height: half * 2,
+      );
+      canvas.drawRect(square, paint);
+      canvas.restore();
+    }
+    canvas.drawCircle(center, r * 0.58, paint);
+    canvas.restore();
   }
 
-  /// Middle outline arch persis referensi.
-  Path _middleArchPath() {
-    return Path()
-      ..moveTo(-35, _extendedBottom)
-      ..lineTo(-35, 300)
-      ..quadraticBezierTo(-35, 120, 150, 10)
-      ..quadraticBezierTo(335, 120, 335, 300)
-      ..lineTo(335, _extendedBottom);
-  }
-
-  /// Inner outline arch persis referensi.
-  Path _innerArchPath() {
-    return Path()
-      ..moveTo(12, _extendedBottom)
-      ..lineTo(12, 300)
-      ..quadraticBezierTo(12, 150, 150, 55)
-      ..quadraticBezierTo(288, 150, 288, 300)
-      ..lineTo(288, _extendedBottom);
-  }
-
-  /// Satu bidang Islamic arch besar berwarna secondary emerald.
-  void _paintArchField(Canvas canvas) {
-    canvas.drawPath(
-      _outerArchPath(),
-      Paint()..color = AppColors.secondaryEmerald,
-    );
-  }
-
-  /// Dua garis arch konsentris (middle #A8C6A5 α0.16, inner #DDEBD9 α0.24,
-  /// stroke 1.2 virtual) dengan stroke reveal bertahap via PathMetric:
-  /// hanya fraksi [archReveal] dari panjang path yang digambar.
-  void _paintArchLines(Canvas canvas) {
-    final reveal = archReveal.clamp(0.0, 1.0);
+  /// Bentuk geometris melayang di tepi kiri/kanan kanvas virtual —
+  /// echo koin & piramida pada referensi, dalam palet sage/lime:
+  /// ring garis, belah ketupat garis/isi, dan titik kecil.
+  /// Muncul bertahap mengikuti [shapesReveal] (fade + scale halus).
+  void _paintFloatingShapes(Canvas canvas) {
+    final reveal = shapesReveal.clamp(0.0, 1.0);
     if (reveal <= 0) return;
 
-    final lines = <(Path, Color, double)>[
-      (_middleArchPath(), AppColors.mutedSage, 0.16),
-      (_innerArchPath(), AppColors.softSage, 0.24),
-    ];
-    for (final (path, color, alpha) in lines) {
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2
-        ..color = color.withValues(alpha: alpha);
+    Paint stroke(Color color, double alpha) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..color = color.withValues(alpha: alpha * reveal);
+    Paint fill(Color color, double alpha) =>
+        Paint()..color = color.withValues(alpha: alpha * reveal);
 
-      if (reveal >= 1) {
-        canvas.drawPath(path, paint);
-      } else {
-        for (final metric in path.computeMetrics()) {
-          canvas.drawPath(metric.extractPath(0, metric.length * reveal), paint);
-        }
-      }
+    void scaled(Offset center, void Function() draw) {
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      final scale = 0.75 + 0.25 * reveal;
+      canvas.scale(scale);
+      canvas.translate(-center.dx, -center.dy);
+      draw();
+      canvas.restore();
+    }
+
+    // Ring garis (koin referensi tanpa isinya).
+    scaled(const Offset(27, 58), () {
+      canvas.drawCircle(
+        const Offset(27, 58),
+        13,
+        stroke(AppColors.softSage, 0.50),
+      );
+    });
+    scaled(const Offset(266, 140), () {
+      canvas.drawCircle(
+        const Offset(266, 140),
+        8,
+        stroke(AppColors.limeAccent, 0.45),
+      );
+    });
+    scaled(const Offset(255, 415), () {
+      canvas.drawCircle(
+        const Offset(255, 415),
+        17,
+        stroke(AppColors.softSage, 0.28),
+      );
+    });
+    scaled(const Offset(36, 455), () {
+      canvas.drawCircle(
+        const Offset(36, 455),
+        7,
+        stroke(AppColors.limeAccent, 0.35),
+      );
+    });
+
+    // Belah ketupat (piramida referensi yang disederhanakan).
+    Path diamond(Offset c, double d) => Path()
+      ..moveTo(c.dx, c.dy - d)
+      ..lineTo(c.dx + d, c.dy)
+      ..lineTo(c.dx, c.dy + d)
+      ..lineTo(c.dx - d, c.dy)
+      ..close();
+    scaled(const Offset(244, 190), () {
+      canvas.drawPath(
+        diamond(const Offset(244, 190), 17),
+        stroke(AppColors.limeAccent, 0.50),
+      );
+    });
+    scaled(const Offset(38, 235), () {
+      canvas.drawPath(
+        diamond(const Offset(38, 235), 9),
+        fill(AppColors.softSage, 0.35),
+      );
+    });
+
+    // Titik kecil penyeimbang.
+    for (final (x, y, r, color, alpha) in const [
+      (90.0, 80.0, 2.2, AppColors.softSage, 0.6),
+      (210.0, 105.0, 1.8, AppColors.limeAccent, 0.7),
+      (60.0, 330.0, 2.0, AppColors.softSage, 0.5),
+      (225.0, 300.0, 2.4, AppColors.softSage, 0.5),
+      (120.0, 480.0, 2.0, AppColors.limeAccent, 0.5),
+    ]) {
+      canvas.drawCircle(Offset(x, y), r, fill(color, alpha));
     }
   }
 
@@ -269,7 +363,7 @@ class SplashBackgroundPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant SplashBackgroundPainter oldDelegate) {
-    return oldDelegate.archReveal != archReveal ||
+    return oldDelegate.shapesReveal != shapesReveal ||
         oldDelegate.twinklePhase != twinklePhase ||
         !_listEquals(oldDelegate.sparkleValues, sparkleValues);
   }

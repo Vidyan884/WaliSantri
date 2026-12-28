@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../app/app_theme.dart';
 import '../data/dummy_data.dart';
@@ -15,11 +16,12 @@ extension MetodePembayaranLabel on MetodePembayaran {
   };
 }
 
-/// Ilustrasi folder 3D kategori (PNG transparan, dipakai apa adanya):
-/// Akademik emerald/teal dan Dapur amber/gold.
-const _folderAkademikAsset =
-    'assets/images/Glossy Teal Education Folder Icon.png';
-const _folderDapurAsset = 'assets/images/Glossy Golden Food Folder Sticker.png';
+/// Ilustrasi folder kategori (SVG final transparan, dipakai apa adanya
+/// tanpa modifikasi): Akademik emerald dan Dapur amber/gold.
+/// Kedua SVG berbagi viewBox & badan folder yang sama (320×300)
+/// sehingga ukuran visual dan garis dasarnya sejajar.
+const _folderAkademikAsset = 'assets/images/folder_akademik_v6.svg';
+const _folderDapurAsset = 'assets/images/folder_dapur_v4.svg';
 
 /// Alur pembayaran dua tahap:
 /// 1. Pilih kategori — hanya **Akademik** atau **Dapur** yang ditawarkan.
@@ -468,7 +470,7 @@ class _FolderKategori extends StatefulWidget {
     required this.onTap,
   });
 
-  /// Aset PNG folder 3D asli (dirender apa adanya, tidak diubah).
+  /// Aset SVG folder final (dirender apa adanya, tidak diubah).
   final String asset;
   final String judul;
 
@@ -487,8 +489,9 @@ class _FolderKategori extends StatefulWidget {
 class _FolderKategoriState extends State<_FolderKategori> {
   bool _ditekan = false;
 
-  /// Rasio aspek berkas aset asli (1312x1199) agar proporsinya utuh.
-  static const _rasioAset = 1312 / 1199;
+  /// Rasio aspek viewBox kedua SVG folder (320x300) agar proporsinya
+  /// utuh dan kedua folder sejajar (tinggi & garis dasar sama).
+  static const _rasioAset = 320 / 300;
   static const _durasiPindah = Duration(milliseconds: 280);
   static const _kurva = Curves.easeOutCubic;
 
@@ -553,10 +556,10 @@ class _FolderKategoriState extends State<_FolderKategori> {
                                 children: [
                                   AspectRatio(
                                     aspectRatio: _rasioAset,
-                                    child: Image.asset(
+                                    child: SvgPicture.asset(
                                       widget.asset,
                                       fit: BoxFit.contain,
-                                      semanticLabel: widget.judul,
+                                      semanticsLabel: widget.judul,
                                     ),
                                   ),
                                   if (widget.jumlahTagihan > 0)
@@ -571,17 +574,19 @@ class _FolderKategoriState extends State<_FolderKategori> {
                                 ],
                               ),
                               const SizedBox(height: 2),
-                              // Bayangan tanah lembut di dasar folder;
+                              // Soft shadow tanah di dasar folder:
+                              // pil tipis & blur lebar agar menyatu
+                              // natural (bukan garis abu-abu tegas);
                               // sedikit lebih tegas saat terpilih.
                               FractionallySizedBox(
-                                widthFactor: 0.62,
+                                widthFactor: 0.58,
                                 child: AnimatedContainer(
                                   duration: _durasiPindah,
                                   curve: _kurva,
-                                  height: 10,
+                                  height: 6,
                                   decoration: BoxDecoration(
                                     color: Colors.black.withValues(
-                                      alpha: terpilih ? 0.16 : 0.07,
+                                      alpha: terpilih ? 0.10 : 0.05,
                                     ),
                                     borderRadius: BorderRadius.circular(
                                       AppRadius.pill,
@@ -589,10 +594,10 @@ class _FolderKategoriState extends State<_FolderKategori> {
                                     boxShadow: [
                                       BoxShadow(
                                         color: Colors.black.withValues(
-                                          alpha: terpilih ? 0.16 : 0.07,
+                                          alpha: terpilih ? 0.10 : 0.05,
                                         ),
-                                        blurRadius: terpilih ? 10 : 6,
-                                        spreadRadius: -2,
+                                        blurRadius: terpilih ? 14 : 10,
+                                        spreadRadius: -3,
                                       ),
                                     ],
                                   ),
