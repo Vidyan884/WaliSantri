@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../app/app_theme.dart';
 import '../data/dummy_data.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/common_widgets.dart';
 
 /// Cara membayar tagihan: transfer Bank Al-Amien atau Cash/tunai.
@@ -23,10 +25,51 @@ extension MetodePembayaranLabel on MetodePembayaran {
 const _folderAkademikAsset = 'assets/images/folder_akademik_v6.svg';
 const _folderDapurAsset = 'assets/images/folder_dapur_v4.svg';
 
+/// Kode Virtual Account (VA) contoh untuk satu transaksi pembayaran
+/// via Bank Al-Amien: 16 digit = kode bank contoh (8801) + NIS santri
+/// (7 digit) + 4 digit hash dari tagihan terpilih & total + 1 digit
+/// checksum. Deterministik — pilihan tagihan yang sama menghasilkan
+/// kode yang sama, pilihan berbeda menghasilkan kode berbeda.
+///
+/// TODO: ganti dengan kode VA resmi dari backend/api pembayaran saat
+/// tersedia; format 16 digit ini hanya placeholder tampilan.
+String _kodeVaContoh(List<Tagihan> terpilih, int total) {
+  final nisDigit = santriContoh.nis.replaceAll(RegExp(r'\D'), '');
+  final nis7 = nisDigit.length >= 7
+      ? nisDigit.substring(nisDigit.length - 7)
+      : nisDigit.padLeft(7, '0');
+  final kunci = '${terpilih.map((t) => t.id).join(',')}|$total';
+  var hash = 0;
+  for (final unit in kunci.codeUnits) {
+    hash = (hash * 31 + unit) % 10000;
+  }
+  final dasar = '8801$nis7${hash.toString().padLeft(4, '0')}';
+  final checksum = dasar.codeUnits.fold<int>(0, (sum, u) => sum + u - 48) % 10;
+  return '$dasar$checksum';
+}
+
+/// Kelompokkan kode VA per 4 digit agar mudah dibaca/disalin,
+/// mis. "8801 2024 0012 3456".
+String _formatKodeVa(String va) {
+  final kelompok = <String>[
+    for (var i = 0; i < va.length; i += 4)
+      va.substring(i, i + 4 > va.length ? va.length : i + 4),
+  ];
+  return kelompok.join(' ');
+}
+
 /// Alur pembayaran dua tahap:
 /// 1. Pilih kategori — hanya **Akademik** atau **Dapur** yang ditawarkan.
 /// 2. Muncul tagihan yang belum dibayar dari kategori terpilih, lalu
-///    cara bayar (Bank Al-Amien / Cash) dan instruksinya.
+///    cara bayar (Bank Al-Amien / Cash), instruksinya, dan tombol
+///    **Bayar Sekarang** yang membuka dialog konfirmasi. Penyelesaian
+///    pembayaran sesudahnya tetap manual sesuai instruksi metode
+///    terpilih (belum ada backend yang menandai tagihan lunas).
+///
+/// Saat satu kategori terpilih, folder kategori lainnya **disingkirkan
+/// dari layout** (bukan hanya diredupkan) sehingga hanya folder terpilih
+/// yang tampil. Tombol **Kembali** keluar dari kategori itu dan kedua
+/// folder pilihan tampil lagi.
 class PaymentScreen extends StatefulWidget {
   const PaymentScreen({
     super.key,
@@ -88,9 +131,217 @@ class _PaymentScreenState extends State<PaymentScreen> {
   void _pilihKategori(KategoriTagihan kategori) =>
       setState(() => _terapkanKategori(kategori));
 
+  /// Keluar dari kategori terpilih: pilihan folder Akademik & Dapur
+  /// tampil lagi.
+  void _keluarKePilihan() => setState(() {
+    _kategori = null;
+    _terpilih.clear();
+  });
+
+  /// Folder satu kategori; aset & badge jumlah tagihannya mengikuti
+  /// kategori tersebut.
+  _FolderKategori _folderKategori(
+    KategoriTagihan kategori, {
+    required bool terpilih,
+    required bool adaKategoriTerpilih,
+    required VoidCallback onTap,
+  }) => _FolderKategori(
+    asset: kategori == KategoriTagihan.akademik
+        ? _folderAkademikAsset
+        : _folderDapurAsset,
+    judul: kategori.label,
+    jumlahTagihan: _tagihanUntuk(kategori).length,
+    terpilih: terpilih,
+    adaKategoriTerpilih: adaKategoriTerpilih,
+    onTap: onTap,
+  );
+
+  /// Tagihan yang sedang tercentang untuk dibayar.
+  List<Tagihan> get _tagihanTerpilih =>
+      tagihanContoh.where((t) => _terpilih.contains(t.id)).toList();
+
   int get _totalTerpilih => tagihanContoh
       .where((t) => _terpilih.contains(t.id))
       .fold(0, (sum, t) => sum + t.nominal);
+
+  /// Tombol Bayar Sekarang: minta konfirmasi dulu (tagihan terpilih,
+  /// total, metode, dan kode VA untuk Bank Al-Amien) agar tidak salah
+  /// bayar; setelah dikonfirmasi, tampilkan toast pengingat langkah
+  /// penyelesaian sesuai metode. Belum menandai tagihan lunas — itu
+  /// menunggu backend.
+  Future<void> _konfirmasiBayar() async {
+    final terpilih = _tagihanTerpilih;
+    if (terpilih.isEmpty) return;
+    final total = _totalTerpilih;
+    final metode = _metode;
+    // Kode VA hanya untuk transfer Bank Al-Amien; Cash dibayar tunai
+    // di kantor bendahara (string kosong = tidak ada VA).
+    final kodeVa = metode == MetodePembayaran.bankAlAmien
+        ? _kodeVaContoh(terpilih, total)
+        : '';
+
+    final ya = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        // Kedua tombol sama lebar (Expanded) dan tinggi (48), sama
+        // seperti dialog konfirmasi keluar: Batal = outline, Bayar = filled.
+        final tombolBatal = OutlinedButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            side: BorderSide(color: AppColors.secondary.withValues(alpha: 0.4)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            textStyle: const TextStyle(
+              fontFamily: appFontFamily,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          child: const Text('Batal'),
+        );
+        final tombolBayar = FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            textStyle: const TextStyle(
+              fontFamily: appFontFamily,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          child: const Text('Bayar'),
+        );
+        return AlertDialog(
+          title: const Text('Konfirmasi pembayaran'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < terpilih.length; i++) ...[
+                if (i > 0) const SizedBox(height: 4),
+                Text(
+                  '• ${terpilih[i].label} — ${formatRupiah(terpilih[i].nominal)}',
+                ),
+              ],
+              const SizedBox(height: 12),
+              Text(
+                'Total ${formatRupiah(total)} via ${metode.label}.',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              // Kode VA langsung muncul begitu Bayar Sekarang ditekan
+              // (hanya untuk Bank Al-Amien), lengkap dengan tombol salin.
+              if (kodeVa.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(
+                      dialogContext,
+                    ).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Theme.of(dialogContext).colorScheme.outlineVariant,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Kode Virtual Account (VA)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: mutedTextColor(dialogContext),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _formatKodeVa(kodeVa),
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Kode VA contoh — nomor resmi menyusul '
+                              'dari pondok.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: mutedTextColor(dialogContext),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Salin kode VA',
+                        icon: const Icon(Icons.copy_outlined),
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: kodeVa));
+                          if (!dialogContext.mounted) return;
+                          AppToast.success(
+                            dialogContext,
+                            title: 'Kode VA disalin',
+                            message: _formatKodeVa(kodeVa),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (kodeVa.isEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Pembayaran Cash tidak memakai kode VA — bayar tunai '
+                  'di kantor bendahara pondok.',
+                  style: TextStyle(color: mutedTextColor(dialogContext)),
+                ),
+              ],
+              const SizedBox(height: 8),
+              const Text(
+                'Lanjutkan sesuai instruksi pembayaran untuk '
+                'menyelesaikan pembayaran Anda.',
+              ),
+            ],
+          ),
+          actions: [
+            Row(
+              children: [
+                Expanded(child: tombolBatal),
+                const SizedBox(width: 12),
+                Expanded(child: tombolBayar),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+    if (ya != true || !mounted) return;
+
+    final pesan = switch (metode) {
+      MetodePembayaran.bankAlAmien =>
+        'Transfer ${formatRupiah(total)} memakai kode VA Bank '
+            'Al-Amien, lalu simpan bukti transfernya.',
+      MetodePembayaran.cash =>
+        'Datang ke kantor bendahara pondok dan bayar tunai '
+            '${formatRupiah(total)}.',
+    };
+    AppToast.success(
+      context,
+      title: 'Siap bayar via ${metode.label}',
+      message: pesan,
+    );
+  }
 
   void _toggle(Tagihan tagihan, bool? value) {
     setState(() {
@@ -109,9 +360,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final tagihanKategori = kategori == null
         ? const <Tagihan>[]
         : _tagihanUntuk(kategori);
-    final jumlahAkademik = _tagihanUntuk(KategoriTagihan.akademik).length;
-    final jumlahDapur = _tagihanUntuk(KategoriTagihan.dapur).length;
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final lebar = constraints.maxWidth;
@@ -132,36 +380,59 @@ class _PaymentScreenState extends State<PaymentScreen> {
               style: TextStyle(fontSize: 15, color: mutedTextColor(context)),
             ),
             const SizedBox(height: AppSpacing.sectionGap),
-            // Dua folder ilustrasi berjajar horizontal: Akademik kiri,
-            // Dapur kanan. Tanpa card/radio — folder adalah objeknya.
+            // Folder ilustrasi: sebelum memilih, Akademik (kiri) dan
+            // Dapur (kanan) berjajar. Setelah satu kategori dipilih,
+            // folder kategori lain disingkirkan dari layout — hanya
+            // folder terpilih yang tampil sendiri di tengah dengan
+            // lebar satu folder. Kembali (di bawah) memunculkan lagi
+            // kedua folder. Tanpa card/radio — folder adalah objeknya.
             Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: lebarAreaFolder),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _FolderKategori(
-                        asset: _folderAkademikAsset,
-                        judul: KategoriTagihan.akademik.label,
-                        jumlahTagihan: jumlahAkademik,
-                        terpilih: kategori == KategoriTagihan.akademik,
-                        adaKategoriTerpilih: kategori != null,
-                        onTap: () => _pilihKategori(KategoriTagihan.akademik),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.itemGap),
-                    Expanded(
-                      child: _FolderKategori(
-                        asset: _folderDapurAsset,
-                        judul: KategoriTagihan.dapur.label,
-                        jumlahTagihan: jumlahDapur,
-                        terpilih: kategori == KategoriTagihan.dapur,
-                        adaKategoriTerpilih: kategori != null,
-                        onTap: () => _pilihKategori(KategoriTagihan.dapur),
-                      ),
-                    ),
-                  ],
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: kategori == null
+                        ? lebarAreaFolder
+                        : (lebarAreaFolder > AppSpacing.itemGap
+                              ? (lebarAreaFolder - AppSpacing.itemGap) / 2
+                              : lebarAreaFolder / 2),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (kategori == null ||
+                          kategori == KategoriTagihan.akademik)
+                        Expanded(
+                          child: _folderKategori(
+                            KategoriTagihan.akademik,
+                            terpilih: kategori == KategoriTagihan.akademik,
+                            adaKategoriTerpilih: kategori != null,
+                            // Folder yang sedang tampil sendiri tidak
+                            // mengulang pilihan (agar centang tagihan
+                            // tidak ter-reset); keluarnya lewat Kembali.
+                            onTap: kategori == KategoriTagihan.akademik
+                                ? () {}
+                                : () =>
+                                      _pilihKategori(KategoriTagihan.akademik),
+                          ),
+                        ),
+                      if (kategori == null)
+                        const SizedBox(width: AppSpacing.itemGap),
+                      if (kategori == null || kategori == KategoriTagihan.dapur)
+                        Expanded(
+                          child: _folderKategori(
+                            KategoriTagihan.dapur,
+                            terpilih: kategori == KategoriTagihan.dapur,
+                            adaKategoriTerpilih: kategori != null,
+                            onTap: kategori == KategoriTagihan.dapur
+                                ? () {}
+                                : () => _pilihKategori(KategoriTagihan.dapur),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -210,12 +481,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                       'Tagihan ${kategori.label} belum dibayar',
                                 ),
                               ),
-                              TextButton(
-                                onPressed: () => setState(() {
-                                  _kategori = null;
-                                  _terpilih.clear();
-                                }),
-                                child: const Text('Ganti'),
+                              TextButton.icon(
+                                onPressed: _keluarKePilihan,
+                                icon: const Icon(Icons.arrow_back, size: 18),
+                                label: const Text('Kembali'),
                               ),
                             ],
                           ),
@@ -295,6 +564,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           _TotalDanInstruksi(
                             total: _totalTerpilih,
                             metode: _metode,
+                            onBayar: _konfirmasiBayar,
                             onLihatHistory: widget.onGoToHistory,
                           ),
                         ],
@@ -458,8 +728,10 @@ class _PetunjukPilihFolder extends StatelessWidget {
 /// Folder kategori sebagai objek ilustrasi yang berdiri sendiri —
 /// tanpa card pembungkus, radio, atau checkbox. Interaksinya:
 /// tekan singkat menyusut (0.95), terpilih membesar (1.08) dan
-/// terangkat ~5px dengan label emerald bold; folder lain meredup
-/// tipis (opacity 0.8) tetapi tetap bisa dipilih.
+/// terangkat ~5px dengan label emerald bold. Folder ini hanya
+/// dirender saat belum ada kategori dipilih (bersama folder lain)
+/// atau saat kategorinya sendiri yang terpilih — folder kategori
+/// lain disingkirkan dari layout, bukan diredupkan.
 class _FolderKategori extends StatefulWidget {
   const _FolderKategori({
     required this.asset,
@@ -680,11 +952,15 @@ class _TotalDanInstruksi extends StatelessWidget {
   const _TotalDanInstruksi({
     required this.total,
     required this.metode,
+    required this.onBayar,
     required this.onLihatHistory,
   });
 
   final int total;
   final MetodePembayaran metode;
+
+  /// Aksi tombol Bayar Sekarang (dialog konfirmasi di parent).
+  final VoidCallback onBayar;
   final VoidCallback onLihatHistory;
 
   @override
@@ -770,6 +1046,28 @@ class _TotalDanInstruksi extends StatelessWidget {
             )
           else
             _Instruksi(metode: metode, total: total),
+          const SizedBox(height: AppSpacing.cardPadding),
+          // Menu bayar: tombol utama full-width di kartu total.
+          // Nonaktif selama belum ada tagihan yang tercentang/total 0.
+          FilledButton.icon(
+            onPressed: total == 0 ? null : onBayar,
+            icon: const Icon(Icons.payments_outlined, size: 18),
+            label: const Text('Bayar Sekarang'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.limeAccent,
+              foregroundColor: AppColors.deepGreen,
+              disabledBackgroundColor: Colors.white.withValues(alpha: 0.18),
+              disabledForegroundColor: Colors.white.withValues(alpha: 0.55),
+              minimumSize: const Size.fromHeight(52),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
           const SizedBox(height: AppSpacing.smallGap),
           Align(
             alignment: Alignment.center,
@@ -795,8 +1093,9 @@ class _Instruksi extends StatelessWidget {
   Widget build(BuildContext context) {
     final langkah = switch (metode) {
       MetodePembayaran.bankAlAmien => [
-        'Transfer ${formatRupiah(total)} ke rekening Bank Al-Amien '
-            'atas nama pondok (nomor rekening resmi menyusul dari pondok).',
+        'Transfer ${formatRupiah(total)} memakai kode Virtual Account '
+            '(VA) Bank Al-Amien yang tampil saat menekan Bayar '
+            'Sekarang (kode resmi menyusul dari pondok).',
         'Simpan bukti transfer Anda.',
         'Tunjukkan bukti transfer ke petugas bila diminta.',
       ],

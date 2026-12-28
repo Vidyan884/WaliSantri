@@ -30,6 +30,18 @@ const _arabicSvg = 'assets/images/icons/icon_arabic.svg';
 const _fiqihSvg = 'assets/images/icons/icon_fiqih.svg';
 const _scienceSvg = 'assets/images/icons/icon_science.svg';
 
+/// Logo/ikon per mata pelajaran berdasarkan nama mapelnya. Dipakai
+/// bersama oleh Jadwal hari ini dan Kehadiran per mata pelajaran
+/// agar logo tiap mapel selalu sama di kedua bagian; mapel lain
+/// memakai fallback ikon akademik yang sudah tersedia.
+String _ikonMapelUntuk(String mapel) => switch (mapel) {
+  'Matematika' => _mathematicsSvg,
+  'Bahasa Arab' => _arabicSvg,
+  'Fiqih' => _fiqihSvg,
+  'IPA' => _scienceSvg,
+  _ => _akademikSvg,
+};
+
 /// Lebar konten minimum untuk layout dua kolom (kartu kiri + 3 section
 /// kanan). Konten dibatasi shell sampai 760, jadi 680 memastikan kolom
 /// kanan tetap lega (>= ~460) sementara tablet 768 sudah dua kolom.
@@ -959,8 +971,8 @@ class _JadwalHariIni extends StatelessWidget {
       );
     }
 
-    // Tanpa ikon di depan: teks guru mulai tepat sejajar tepi kiri
-    // nama mapel di atasnya (kolom yang sama).
+    // Logo mapel adalah kolom tersendiri di depan; teks guru mulai
+    // tepat sejajar tepi kiri nama mapel di atasnya (kolom yang sama).
     Widget guruRow(String guru) {
       return Text(
         guru,
@@ -984,11 +996,13 @@ class _JadwalHariIni extends StatelessWidget {
             builder: (context, constraints) {
               // Satu pola untuk semua lebar agar kolom-kolomnya lurus:
               // kolom jam selebar badge terlebar ([jamColWidth]), lalu
-              // kolom isi (mapel + guru, tepi kiri teksnya sama persis).
+              // logo mapel, lalu kolom isi (mapel + guru, tepi kiri
+              // teksnya sama persis).
               // Badge ruang: di kanan atas sejajar mapel bila lebar
-              // (>= 360); bila sempit, turun ke baris ketiga di kolom
-              // isi agar nama mapel dan guru tidak terpotong.
-              final narrow = constraints.maxWidth < 360;
+              // (>= 400 — dinaikkan dari 360 karena sekarang ada kolom
+              // logo mapel, agar nama mapel dan guru tidak terpotong);
+              // bila sempit, turun ke baris ketiga di kolom isi.
+              final narrow = constraints.maxWidth < 400;
               return Column(
                 children: [
                   for (var i = 0; i < jadwalContoh.length; i++) ...[
@@ -1005,6 +1019,17 @@ class _JadwalHariIni extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 12),
+                          // Logo mapel — sama persis dengan yang dipakai
+                          // Kehadiran per mata pelajaran (36×36, dari
+                          // _ikonMapelUntuk), ditempatkan di antara jam
+                          // dan nama mapel.
+                          SvgPicture.asset(
+                            _ikonMapelUntuk(jadwalContoh[i].mapel),
+                            width: 36,
+                            height: 36,
+                            fit: BoxFit.contain,
+                          ),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1480,16 +1505,6 @@ class _KehadiranMapelRow extends StatelessWidget {
   /// Buka halaman detail absensi per tanggal mata pelajaran ini.
   final VoidCallback onTap;
 
-  /// Ikon per mata pelajaran berdasarkan nama mapelnya; mapel lain
-  /// memakai fallback ikon akademik yang sudah tersedia.
-  static String _ikonUntuk(String mapel) => switch (mapel) {
-    'Matematika' => _mathematicsSvg,
-    'Bahasa Arab' => _arabicSvg,
-    'Fiqih' => _fiqihSvg,
-    'IPA' => _scienceSvg,
-    _ => _akademikSvg,
-  };
-
   // Ambang warna kehadiran: baik = emerald, sedang = kuning
   // gelap, rendah = merah gelap.
   static Color _warna(double fraksi, bool isDark) {
@@ -1534,7 +1549,7 @@ class _KehadiranMapelRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SvgPicture.asset(
-                _ikonUntuk(item.mapel),
+                _ikonMapelUntuk(item.mapel),
                 width: 36,
                 height: 36,
                 fit: BoxFit.contain,
